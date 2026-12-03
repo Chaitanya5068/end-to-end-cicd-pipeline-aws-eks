@@ -1,0 +1,29 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+
+metadata:
+  name: devops-java-app
+  namespace: monitoring
+
+  labels:
+    release: monitoring
+    app: devops-java-app
+
+spec:
+  jobLabel: app
+
+  namespaceSelector:
+    matchNames:
+      - devops
+
+  selector:
+    matchLabels:
+      app: devops-java-app
+
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      scheme: http
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: false

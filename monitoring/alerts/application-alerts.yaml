@@ -1,0 +1,98 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: devops-java-application-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+    app: devops-java-app
+
+spec:
+  groups:
+    - name: devops-java-application
+      rules:
+
+        - alert: ApplicationUnavailable
+          expr: |
+            (sum(up{namespace="devops",job="devops-java-app"}) == 0)
+            or absent(up{namespace="devops",job="devops-java-app"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Java application metrics unavailable"
+            description: "No healthy application scrape targets have been available for two minutes."
+
+        - alert: ApplicationHighErrorRate
+          expr: |
+            (
+              sum(rate(http_server_requests_seconds_count{
+                namespace="devops",
+                application="devops-java-app",
+                status=~"5..",
+                uri!~"/actuator.*"
+              }[5m]))
+              /
+              sum(rate(http_server_requests_seconds_count{
+                namespace="devops",
+                application="devops-java-app",
+                uri!~"/actuator.*"
+              }[5m]))
+            ) > 0.05
+            and
+            sum(rate(http_server_requests_seconds_count{
+              namespace="devops",
+              application="devops-java-app",
+              uri!~"/actuator.*"
+            }[5m])) > 0.1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "High application HTTP error rate"
+            description: "More than 5 percent of application requests are returning HTTP 5xx responses."
+
+        - alert: ApplicationHighLatency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(http_server_requests_seconds_bucket{
+                  namespace="devops",
+                  application="devops-java-app",
+                  uri!~"/actuator.*"
+                }[5m])
+              )
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High application response latency"
+            description: "P95 HTTP response latency exceeds one second."
+
+        - alert: ApplicationHighHeapUsage
+          expr: |
+            (
+              sum by (pod) (
+                jvm_memory_used_bytes{
+                  namespace="devops",
+                  application="devops-java-app",
+                  area="heap"
+                }
+              )
+              /
+              sum by (pod) (
+                jvm_memory_max_bytes{
+                  namespace="devops",
+                  application="devops-java-app",
+                  area="heap"
+                } > 0
+              )
+            ) > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High JVM heap utilization"
+            description: "Pod {{ $labels.pod }} is using more than 85 percent of its reported maximum heap."

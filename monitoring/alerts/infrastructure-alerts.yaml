@@ -1,0 +1,130 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: devops-infrastructure-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+    app: devops-java-app
+
+spec:
+  groups:
+    - name: devops-kubernetes-infrastructure
+      rules:
+
+        - alert: ApplicationHighCPU
+          expr: |
+            (
+              sum by (namespace, pod, container) (
+                rate(container_cpu_usage_seconds_total{
+                  namespace="devops",
+                  container="devops-java-app"
+                }[5m])
+              )
+              /
+              max by (namespace, pod, container) (
+                kube_pod_container_resource_limits{
+                  namespace="devops",
+                  container="devops-java-app",
+                  resource="cpu",
+                  unit="core"
+                }
+              )
+            ) > 0.80
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High application CPU usage"
+            description: "Pod {{ $labels.pod }} exceeds 80 percent of its CPU limit."
+
+        - alert: ApplicationHighMemory
+          expr: |
+            (
+              sum by (namespace, pod, container) (
+                container_memory_working_set_bytes{
+                  namespace="devops",
+                  container="devops-java-app"
+                }
+              )
+              /
+              max by (namespace, pod, container) (
+                kube_pod_container_resource_limits{
+                  namespace="devops",
+                  container="devops-java-app",
+                  resource="memory",
+                  unit="byte"
+                }
+              )
+            ) > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High application memory usage"
+            description: "Pod {{ $labels.pod }} exceeds 85 percent of its memory limit."
+
+        - alert: ApplicationReplicaMismatch
+          expr: |
+            kube_deployment_status_replicas_available{
+              namespace="devops",
+              deployment="devops-java-app"
+            }
+            <
+            kube_deployment_spec_replicas{
+              namespace="devops",
+              deployment="devops-java-app"
+            }
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Application replica mismatch"
+            description: "Available replicas are below the desired replica count."
+
+        - alert: ApplicationPodCrashLooping
+          expr: |
+            max_over_time(
+              kube_pod_container_status_waiting_reason{
+                namespace="devops",
+                container="devops-java-app",
+                reason="CrashLoopBackOff"
+              }[5m]
+            ) >= 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Application container crash loop"
+            description: "Pod {{ $labels.pod }} is experiencing repeated container startup failures."
+
+        - alert: ApplicationHPAMaxReplicas
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{
+              namespace="devops",
+              horizontalpodautoscaler="devops-java-app-hpa"
+            }
+            >=
+            kube_horizontalpodautoscaler_spec_max_replicas{
+              namespace="devops",
+              horizontalpodautoscaler="devops-java-app-hpa"
+            }
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Application HPA maximum capacity reached"
+            description: "The application has reached its maximum configured replica count."
+
+        - alert: KubernetesNodeNotReady
+          expr: |
+            kube_node_status_condition{
+              condition="Ready",
+              status="true"
+            } == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kubernetes worker node not ready"
+            description: "Worker node {{ $labels.node }} has not been ready for five minutes."

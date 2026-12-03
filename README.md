@@ -113,3 +113,49 @@ Planned:
 - Kubernetes deployment
 - Prometheus and Grafana monitoring
 - Deployment rollback and infrastructure cleanup
+
+## Application and Infrastructure Observability
+
+The project includes a Kubernetes-native monitoring
+configuration using Prometheus, Grafana and Alertmanager.
+
+### Monitoring Features
+
+- Helm-based monitoring installation.
+- Spring Boot Actuator and Micrometer integration.
+- Automated application discovery using ServiceMonitor.
+- Custom Grafana dashboard with 12 visualization panels.
+- 10 application and infrastructure alerting rules.
+- HTTP throughput, latency and error-rate monitoring.
+- JVM heap and thread monitoring.
+- Kubernetes CPU, memory and replica monitoring.
+- Private ClusterIP monitoring services.
+- Automated monitoring installation and verification.
+- Controlled monitoring cleanup.
+
+### Monitoring Validation
+
+| Validation | Result |
+|---|---|
+| Helm chart lint | Passed |
+| Rendered Kubernetes resources | 119 |
+| Custom alert rules | 10 validated |
+| Grafana dashboard panels | 12 |
+| Dashboard PromQL expressions | 16 validated |
+| Public monitoring services | 0 |
+
+### Monitoring Automation
+
+| Script | Purpose |
+|---|---|
+| scripts/install-monitoring.sh | Install monitoring stack |
+| scripts/verify-monitoring.sh | Verify monitoring health |
+| scripts/uninstall-monitoring.sh | Remove monitoring stack |
+
+For detailed installation and access instructions,
+see [Monitoring Setup](docs/monitoring-setup.md).
+
+### Implementation Status
+
+The monitoring configuration has passed offline validation.
+Live AWS EKS deployment and runtime verification are pending.
