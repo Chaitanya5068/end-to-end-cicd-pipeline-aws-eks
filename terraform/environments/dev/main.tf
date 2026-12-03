@@ -25,3 +25,28 @@ module "iam" {
   eks_cluster_name    = var.eks_cluster_name
   ecr_repository_name = var.ecr_repository_name
 }
+
+# ---------------------------------------
+# Jenkins Module
+# ---------------------------------------
+
+module "jenkins" {
+  source = "../../modules/jenkins"
+
+  name_prefix = var.name_prefix
+
+  vpc_id    = module.vpc.vpc_id
+  subnet_id = module.vpc.public_subnet_ids[0]
+
+  instance_type    = var.jenkins_instance_type
+  root_volume_size = var.jenkins_root_volume_size
+
+  iam_instance_profile_name = module.iam.jenkins_instance_profile_name
+
+  scripts_directory = "${path.module}/../../../scripts"
+
+  depends_on = [
+    module.vpc,
+    module.iam
+  ]
+}

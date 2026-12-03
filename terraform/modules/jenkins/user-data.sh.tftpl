@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+
+exec > >(tee -a /var/log/devops-bootstrap.log) 2>&1
+
+echo "Starting DevOps server bootstrap"
+
+export DEBIAN_FRONTEND=noninteractive
+
+SCRIPT_DIR="/opt/devops/scripts"
+
+mkdir -p "$SCRIPT_DIR"
+
+%{ for filename, content in scripts ~}
+base64 --decode > "$SCRIPT_DIR/${filename}" <<'DEVOPS_SCRIPT_EOF'
+${content}
+DEVOPS_SCRIPT_EOF
+
+%{ endfor ~}
+
+chmod 700 "$SCRIPT_DIR"/*.sh
+
+echo "Installation scripts extracted successfully"
+
+# Ensure the AWS SSM Agent is installed and running
+if ! snap list amazon-ssm-agent >/dev/null 2>&1; then
+    snap install amazon-ssm-agent --classic
+fi
+
+snap start --enable amazon-ssm-agent
+
+echo "Starting automated tool installation"
+
+bash "$SCRIPT_DIR/setup.sh"
+
+touch /var/log/devops-bootstrap-success
+
+echo "DevOps server bootstrap completed successfully"

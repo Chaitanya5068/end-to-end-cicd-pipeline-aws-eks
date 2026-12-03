@@ -68,3 +68,19 @@ variable "ecr_repository_name" {
   type        = string
   default     = "devops-java-app"
 }
+
+# ---------------------------------------
+# Jenkins Configuration
+# ---------------------------------------
+
+variable "jenkins_instance_type" {
+  description = "Jenkins EC2 instance type"
+  type        = string
+  default     = "t3.xlarge"
+}
+
+variable "jenkins_root_volume_size" {
+  description = "Jenkins root EBS volume size"
+  type        = number
+  default     = 50
+}

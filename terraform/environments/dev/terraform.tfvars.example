@@ -26,3 +26,8 @@ enable_nat_gateway = true
 name_prefix         = "devops"
 eks_cluster_name    = "devops-eks-cluster"
 ecr_repository_name = "devops-java-app"
+
+# Jenkins EC2 Configuration
+
+jenkins_instance_type    = "t3.xlarge"
+jenkins_root_volume_size = 50

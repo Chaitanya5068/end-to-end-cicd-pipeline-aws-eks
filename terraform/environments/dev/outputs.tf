@@ -71,3 +71,42 @@ output "eks_node_role_arn" {
   description = "EKS worker node IAM role ARN"
   value       = module.iam.eks_node_role_arn
 }
+
+# ---------------------------------------
+# Jenkins Outputs
+# ---------------------------------------
+
+output "jenkins_instance_id" {
+  description = "Jenkins EC2 instance ID"
+  value       = module.jenkins.instance_id
+}
+
+output "jenkins_public_ip" {
+  description = "Jenkins public IP address"
+  value       = module.jenkins.public_ip
+}
+
+output "jenkins_private_ip" {
+  description = "Jenkins private IP address"
+  value       = module.jenkins.private_ip
+}
+
+output "jenkins_security_group_id" {
+  description = "Jenkins security group ID"
+  value       = module.jenkins.security_group_id
+}
+
+output "jenkins_ami_id" {
+  description = "Selected Ubuntu AMI"
+  value       = module.jenkins.ami_id
+}
+
+output "jenkins_user_data_size" {
+  description = "Rendered user-data size in bytes"
+  value       = module.jenkins.user_data_size_bytes
+}
+
+output "jenkins_instance_type" {
+  description = "Jenkins instance type"
+  value       = module.jenkins.instance_type
+}
