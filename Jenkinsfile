@@ -124,10 +124,16 @@ pipeline {
         stage('Quality Gate') {
             steps {
                 timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate(
-                        abortPipeline: true,
-                        webhookSecretId: 'sonarqube-webhook-secret'
-                    )
+                    script {
+                        def qualityGate = waitForQualityGate(
+                            abortPipeline: false,
+                            webhookSecretId: 'sonarqube-webhook-secret'
+                        )
+
+                        if (qualityGate.status != 'OK') {
+                            error("SonarQube Quality Gate failed: ${qualityGate.status}")
+                        }
+                    }
                 }
             }
         }
@@ -265,6 +271,11 @@ pipeline {
 
                         sh '''
                             bash scripts/smoke-test.sh \
+                                "$APP_VERSION"
+                        '''
+
+                        sh '''
+                            bash scripts/verify-alb.sh \
                                 "$APP_VERSION"
                         '''
                     } catch (Exception deploymentError) {

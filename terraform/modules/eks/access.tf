@@ -16,9 +16,10 @@ resource "aws_eks_access_policy_association" "admin" {
 }
 
 resource "aws_eks_access_entry" "jenkins" {
-  cluster_name  = aws_eks_cluster.main.name
-  principal_arn = var.jenkins_role_arn
-  type          = "STANDARD"
+  cluster_name      = aws_eks_cluster.main.name
+  principal_arn     = var.jenkins_role_arn
+  kubernetes_groups = ["devops-jenkins"]
+  type              = "STANDARD"
 }
 
 resource "aws_eks_access_policy_association" "jenkins" {

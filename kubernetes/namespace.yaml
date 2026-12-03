@@ -5,3 +5,4 @@ metadata:
   labels:
     environment: dev
     project: end-to-end-cicd-pipeline-aws-eks
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled

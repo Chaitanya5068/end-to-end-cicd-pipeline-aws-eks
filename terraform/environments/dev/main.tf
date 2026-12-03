@@ -106,3 +106,19 @@ module "eks" {
     module.iam
   ]
 }
+
+# ---------------------------------------
+# EKS Add-ons IAM Module
+# ---------------------------------------
+
+module "eks_addons" {
+  source = "../../modules/eks-addons"
+
+  name_prefix = var.name_prefix
+
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_issuer_url   = module.eks.oidc_issuer_url
+
+  controller_namespace       = "kube-system"
+  controller_service_account = "aws-load-balancer-controller"
+}

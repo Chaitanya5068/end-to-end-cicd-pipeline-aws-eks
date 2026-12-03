@@ -182,3 +182,32 @@ output "eks_vpc_cni_role_arn" {
 output "eks_addon_versions" {
   value = module.eks.addon_versions
 }
+
+# ---------------------------------------
+# EKS Add-ons Outputs
+# ---------------------------------------
+
+output "alb_controller_role_arn" {
+  description = "AWS Load Balancer Controller IAM role ARN"
+  value       = module.eks_addons.alb_controller_role_arn
+}
+
+output "alb_controller_role_name" {
+  description = "AWS Load Balancer Controller IAM role name"
+  value       = module.eks_addons.alb_controller_role_name
+}
+
+output "alb_controller_policy_arn" {
+  description = "AWS Load Balancer Controller IAM policy ARN"
+  value       = module.eks_addons.alb_controller_policy_arn
+}
+
+output "alb_controller_namespace" {
+  description = "AWS Load Balancer Controller namespace"
+  value       = module.eks_addons.controller_namespace
+}
+
+output "alb_controller_service_account" {
+  description = "AWS Load Balancer Controller service account"
+  value       = module.eks_addons.controller_service_account
+}
