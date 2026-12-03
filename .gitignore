@@ -66,3 +66,6 @@ Desktop.ini
 *.tmp
 *.bak
 *.swp
+
+# Account-specific Terraform backend
+/terraform/environments/dev/backend.tf
