@@ -50,3 +50,18 @@ module "jenkins" {
     module.iam
   ]
 }
+
+# ---------------------------------------
+# ECR Module
+# ---------------------------------------
+
+module "ecr" {
+  source = "../../modules/ecr"
+
+  repository_name = var.ecr_repository_name
+
+  image_retention_count         = var.ecr_image_retention_count
+  untagged_image_retention_days = var.ecr_untagged_retention_days
+
+  force_delete = var.ecr_force_delete
+}

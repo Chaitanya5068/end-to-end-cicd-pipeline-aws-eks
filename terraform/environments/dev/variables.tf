@@ -84,3 +84,25 @@ variable "jenkins_root_volume_size" {
   type        = number
   default     = 50
 }
+
+# ---------------------------------------
+# ECR Configuration
+# ---------------------------------------
+
+variable "ecr_image_retention_count" {
+  description = "Number of tagged ECR images to retain"
+  type        = number
+  default     = 10
+}
+
+variable "ecr_untagged_retention_days" {
+  description = "Retention period for untagged images"
+  type        = number
+  default     = 7
+}
+
+variable "ecr_force_delete" {
+  description = "Allow deletion of non-empty ECR repository"
+  type        = bool
+  default     = false
+}
