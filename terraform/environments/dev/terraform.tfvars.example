@@ -53,4 +53,3 @@ eks_log_retention_days   = 7
 
 application_namespace    = "devops"
 eks_admin_principal_arn = "arn:aws:iam::ACCOUNT-ID:user/ADMIN-USERNAME"
-

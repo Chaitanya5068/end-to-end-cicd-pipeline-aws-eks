@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: devops-java-app
+  namespace: devops
+  labels:
+    app: devops-java-app
+spec:
+  type: ClusterIP
+
+  selector:
+    app: devops-java-app
+
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

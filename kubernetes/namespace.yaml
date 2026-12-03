@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devops
+  labels:
+    environment: dev
+    project: end-to-end-cicd-pipeline-aws-eks
