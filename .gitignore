@@ -1,0 +1,68 @@
+# Java and Maven
+**/target/
+*.class
+*.jar
+*.war
+*.log
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+tfplan
+plan.out
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Keep Terraform examples and dependency locks
+!*.tfvars.example
+!.terraform.lock.hcl
+
+# AWS credentials
+.aws/
+credentials
+credentials.csv
+.aws-credentials
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+secret.yaml
+secrets.yaml
+kubeconfig
+kubeconfig.yaml
+.kube/
+
+# SonarQube
+.scannerwork/
+report-task.txt
+
+# IDE configuration
+.idea/
+.vscode/
+*.iml
+.project
+.classpath
+.settings/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+*.swp

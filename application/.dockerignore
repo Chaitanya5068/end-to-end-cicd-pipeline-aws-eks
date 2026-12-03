@@ -1,0 +1,9 @@
+.git
+.gitignore
+.idea
+.vscode
+*.log
+src/
+pom.xml
+target/*
+!target/devops-java-app.jar

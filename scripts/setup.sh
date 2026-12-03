@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "=========================================="
+echo " End-to-End CI/CD Pipeline on AWS EKS"
+echo " Region: us-east-1"
+echo " Automated DevOps Environment Setup"
+echo "=========================================="
+
+export DEBIAN_FRONTEND=noninteractive
+
+sudo apt-get update
+sudo apt-get install -y curl wget unzip ca-certificates gnupg
+
+SCRIPTS=(
+    "java.sh"
+    "maven.sh"
+    "git.sh"
+    "docker.sh"
+    "jenkins.sh"
+    "awscli.sh"
+    "kubectl.sh"
+    "helm.sh"
+    "sonarqube.sh"
+    "trivy.sh"
+    "verify.sh"
+)
+
+for script in "${SCRIPTS[@]}"; do
+
+    echo ""
+    echo "===== Executing $script ====="
+
+    bash "$SCRIPT_DIR/$script"
+
+    echo "===== Completed $script ====="
+
+done
+
+echo ""
+echo "=========================================="
+echo " DevOps Environment Setup Completed"
+echo "=========================================="
