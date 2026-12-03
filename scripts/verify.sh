@@ -31,6 +31,9 @@ kubectl version --client
 echo "===== Helm ====="
 helm version
 
+echo "===== Kustomize ====="
+kustomize version
+
 echo "===== Trivy ====="
 trivy --version
 
@@ -40,5 +43,8 @@ sudo docker inspect \
 
 echo "===== Listening Ports ====="
 sudo ss -tulnp
+
+echo "===== Python ====="
+python3 --version
 
 echo "===== VERIFICATION COMPLETED ====="

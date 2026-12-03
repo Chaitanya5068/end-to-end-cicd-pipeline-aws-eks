@@ -1,6 +1,22 @@
 locals {
+  bootstrap_scripts = [
+    "setup.sh",
+    "java.sh",
+    "maven.sh",
+    "git.sh",
+    "docker.sh",
+    "jenkins.sh",
+    "awscli.sh",
+    "kubectl.sh",
+    "helm.sh",
+    "kustomize.sh",
+    "sonarqube.sh",
+    "trivy.sh",
+    "verify.sh"
+  ]
+
   installation_scripts = {
-    for filename in fileset(var.scripts_directory, "*.sh") :
+    for filename in local.bootstrap_scripts :
     filename => base64encode(
       replace(
         file("${var.scripts_directory}/${filename}"),
@@ -76,8 +92,12 @@ resource "aws_instance" "jenkins" {
     }
 
     precondition {
-      condition     = contains(keys(local.installation_scripts), "setup.sh")
-      error_message = "The setup.sh installation script is missing."
+      condition = alltrue([
+        for content in values(local.installation_scripts) :
+        length(trimspace(base64decode(content))) > 0
+      ])
+
+      error_message = "One or more bootstrap installation scripts are empty."
     }
   }
 

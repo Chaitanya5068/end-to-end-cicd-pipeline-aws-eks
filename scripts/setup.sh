@@ -12,7 +12,8 @@ echo "=========================================="
 export DEBIAN_FRONTEND=noninteractive
 
 sudo apt-get update
-sudo apt-get install -y curl wget unzip ca-certificates gnupg
+sudo apt-get install -y \
+    curl wget unzip ca-certificates gnupg python3
 
 SCRIPTS=(
     "java.sh"
@@ -23,6 +24,7 @@ SCRIPTS=(
     "awscli.sh"
     "kubectl.sh"
     "helm.sh"
+    "kustomize.sh"
     "sonarqube.sh"
     "trivy.sh"
     "verify.sh"

@@ -23,6 +23,7 @@ else
     sudo docker run -d \
         --name sonarqube \
         --restart unless-stopped \
+        --add-host=host.docker.internal:host-gateway \
         -p 127.0.0.1:9000:9000 \
         --ulimit nofile=131072:131072 \
         --ulimit nproc=8192:8192 \

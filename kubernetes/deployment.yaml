@@ -6,7 +6,6 @@ metadata:
   labels:
     app: devops-java-app
 spec:
-  replicas: 2
   revisionHistoryLimit: 5
   progressDeadlineSeconds: 600
   minReadySeconds: 10

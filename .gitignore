@@ -69,3 +69,6 @@ Desktop.ini
 
 # Account-specific Terraform backend
 /terraform/environments/dev/backend.tf
+
+# Temporary Docker authentication
+.docker/
