@@ -46,3 +46,25 @@ variable "enable_nat_gateway" {
   type        = bool
   default     = true
 }
+
+# ---------------------------------------
+# IAM and Application Variables
+# ---------------------------------------
+
+variable "name_prefix" {
+  description = "Prefix for AWS resource names"
+  type        = string
+  default     = "devops"
+}
+
+variable "eks_cluster_name" {
+  description = "Name of the EKS cluster"
+  type        = string
+  default     = "devops-eks-cluster"
+}
+
+variable "ecr_repository_name" {
+  description = "Name of the ECR repository"
+  type        = string
+  default     = "devops-java-app"
+}

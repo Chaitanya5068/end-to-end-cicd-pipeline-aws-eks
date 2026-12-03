@@ -21,3 +21,8 @@ private_subnet_cidrs = [
 ]
 
 enable_nat_gateway = true
+# IAM and Application Configuration
+
+name_prefix         = "devops"
+eks_cluster_name    = "devops-eks-cluster"
+ecr_repository_name = "devops-java-app"
