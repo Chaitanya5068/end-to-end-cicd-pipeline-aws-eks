@@ -39,6 +39,10 @@ resource "aws_instance" "jenkins" {
 
   iam_instance_profile = var.iam_instance_profile_name
 
+  depends_on = [
+    aws_vpc_security_group_egress_rule.jenkins_outbound
+  ]
+
   user_data                   = local.user_data
   user_data_replace_on_change = true
 

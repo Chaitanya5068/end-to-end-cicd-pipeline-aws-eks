@@ -5,7 +5,7 @@ echo "===== Installing kubectl ====="
 
 sudo apt-get install -y curl
 
-KUBECTL_VERSION="${KUBECTL_VERSION:-$(curl -fsSL https://dl.k8s.io/release/stable.txt)}"
+KUBECTL_VERSION="${KUBECTL_VERSION:-v1.36.7}"
 
 TEMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TEMP_DIR"' EXIT

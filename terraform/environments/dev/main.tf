@@ -65,3 +65,44 @@ module "ecr" {
 
   force_delete = var.ecr_force_delete
 }
+
+# ---------------------------------------
+# EKS Module
+# ---------------------------------------
+
+module "eks" {
+  source = "../../modules/eks"
+
+  aws_region  = var.aws_region
+  name_prefix = var.name_prefix
+
+  cluster_name    = var.eks_cluster_name
+  cluster_version = var.eks_cluster_version
+
+  vpc_id             = module.vpc.vpc_id
+  private_subnet_ids = module.vpc.private_subnet_ids
+
+  cluster_role_arn = module.iam.eks_cluster_role_arn
+  node_role_arn    = module.iam.eks_node_role_arn
+
+  jenkins_role_arn          = module.iam.jenkins_role_arn
+  jenkins_security_group_id = module.jenkins.security_group_id
+
+  admin_principal_arn = var.eks_admin_principal_arn
+
+  node_group_name     = var.eks_node_group_name
+  node_instance_types = var.eks_node_instance_types
+
+  node_min_size     = var.eks_node_min_size
+  node_desired_size = var.eks_node_desired_size
+  node_max_size     = var.eks_node_max_size
+
+  node_disk_size        = var.eks_node_disk_size
+  log_retention_days    = var.eks_log_retention_days
+  application_namespace = var.application_namespace
+
+  depends_on = [
+    module.vpc,
+    module.iam
+  ]
+}

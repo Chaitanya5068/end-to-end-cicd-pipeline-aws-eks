@@ -106,3 +106,66 @@ variable "ecr_force_delete" {
   type        = bool
   default     = false
 }
+
+# ---------------------------------------
+# EKS Configuration
+# ---------------------------------------
+
+variable "eks_cluster_version" {
+  description = "EKS Kubernetes version"
+  type        = string
+  default     = "1.36"
+}
+
+variable "eks_node_group_name" {
+  description = "EKS managed node group name"
+  type        = string
+  default     = "devops-node-group"
+}
+
+variable "eks_node_instance_types" {
+  description = "EKS worker instance types"
+  type        = list(string)
+  default     = ["t3.medium"]
+}
+
+variable "eks_node_min_size" {
+  description = "Minimum worker nodes"
+  type        = number
+  default     = 2
+}
+
+variable "eks_node_desired_size" {
+  description = "Desired worker nodes"
+  type        = number
+  default     = 2
+}
+
+variable "eks_node_max_size" {
+  description = "Maximum worker nodes"
+  type        = number
+  default     = 4
+}
+
+variable "eks_node_disk_size" {
+  description = "Worker node disk size"
+  type        = number
+  default     = 30
+}
+
+variable "eks_log_retention_days" {
+  description = "Control plane log retention"
+  type        = number
+  default     = 7
+}
+
+variable "eks_admin_principal_arn" {
+  description = "IAM principal authorized to administer EKS"
+  type        = string
+}
+
+variable "application_namespace" {
+  description = "Application Kubernetes namespace"
+  type        = string
+  default     = "devops"
+}

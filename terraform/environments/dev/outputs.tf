@@ -134,3 +134,51 @@ output "ecr_registry_id" {
   description = "ECR registry ID"
   value       = module.ecr.registry_id
 }
+
+# ---------------------------------------
+# EKS Outputs
+# ---------------------------------------
+
+output "eks_cluster_name" {
+  value = module.eks.cluster_name
+}
+
+output "eks_cluster_arn" {
+  value = module.eks.cluster_arn
+}
+
+output "eks_cluster_endpoint" {
+  value = module.eks.cluster_endpoint
+}
+
+output "eks_cluster_version" {
+  value = module.eks.cluster_version
+}
+
+output "eks_cluster_security_group_id" {
+  value = module.eks.cluster_security_group_id
+}
+
+output "eks_node_group_name" {
+  value = module.eks.node_group_name
+}
+
+output "eks_node_group_arn" {
+  value = module.eks.node_group_arn
+}
+
+output "eks_oidc_provider_arn" {
+  value = module.eks.oidc_provider_arn
+}
+
+output "eks_oidc_issuer_url" {
+  value = module.eks.oidc_issuer_url
+}
+
+output "eks_vpc_cni_role_arn" {
+  value = module.eks.vpc_cni_role_arn
+}
+
+output "eks_addon_versions" {
+  value = module.eks.addon_versions
+}

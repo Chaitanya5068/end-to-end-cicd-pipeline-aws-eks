@@ -34,6 +34,23 @@ jenkins_root_volume_size = 50
 
 # ECR Configuration
 
-ecr_image_retention_count    = 10
-ecr_untagged_retention_days  = 7
-ecr_force_delete             = false
+ecr_image_retention_count   = 10
+ecr_untagged_retention_days = 7
+ecr_force_delete            = false
+
+# EKS Configuration
+
+eks_cluster_version      = "1.36"
+eks_node_group_name      = "devops-node-group"
+eks_node_instance_types  = ["t3.medium"]
+
+eks_node_min_size        = 2
+eks_node_desired_size    = 2
+eks_node_max_size        = 4
+
+eks_node_disk_size       = 30
+eks_log_retention_days   = 7
+
+application_namespace    = "devops"
+eks_admin_principal_arn = "arn:aws:iam::ACCOUNT-ID:user/ADMIN-USERNAME"
+
