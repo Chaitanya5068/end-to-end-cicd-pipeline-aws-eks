@@ -303,3 +303,62 @@ with explicit project and coverage parameters.
 The sonar-project.properties file is retained as a
 reference for standalone SonarScanner CLI usage.
 The Maven scanner does not automatically read it.
+
+## Phase 14A.8 Quality Gate Hardening
+
+The Java application uses Spring Boot, Maven, JUnit,
+MockMvc and JaCoCo.
+
+### Local Quality Checks
+
+Run the following command before committing application changes:
+
+    mvn -B -ntp -f application/pom.xml clean verify
+
+The Maven verify lifecycle enforces a minimum of
+80 percent overall Java line coverage.
+
+The Spring Boot integration tests exercise the
+application main method and REST endpoints.
+
+Generated reports:
+
+- application/target/surefire-reports/
+- application/target/site/jacoco/index.html
+- application/target/site/jacoco/jacoco.xml
+
+### SonarQube Quality Gate
+
+Configure the SonarQube project devops-java-app.
+
+Recommended new-code quality conditions:
+
+- Coverage at least 80 percent.
+- Duplicated lines no more than 3 percent.
+- Reliability rating A.
+- Security rating A.
+- Maintainability rating A.
+- All new security hotspots reviewed.
+
+Jenkins must receive an OK quality gate result before
+building and publishing the Docker image.
+
+The SonarQube token and webhook secret are stored
+in Jenkins Credentials, not in Git.
+
+The Maven scanner receives analysis settings directly
+from the Jenkins pipeline. The standalone
+sonar-project.properties file is not automatically
+loaded by the Maven scanner.
+
+### Validation Limitations
+
+Local JaCoCo coverage and SonarQube new-code coverage
+are different measurements.
+
+Live SonarQube analysis, quality gate evaluation and
+webhook authentication require the deployed Jenkins
+and SonarQube services.
+
+The recommended quality gate must be configured or
+verified in SonarQube during platform setup.

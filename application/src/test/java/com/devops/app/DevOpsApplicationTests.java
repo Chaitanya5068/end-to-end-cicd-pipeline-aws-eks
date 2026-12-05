@@ -9,7 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {
+@SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS, properties = {
     "app.version=1.0.0",
     "app.environment=development",
     "app.aws.region=us-east-1"
