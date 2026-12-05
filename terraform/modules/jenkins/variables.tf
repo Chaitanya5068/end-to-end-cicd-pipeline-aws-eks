@@ -17,7 +17,7 @@ variable "subnet_id" {
 variable "instance_type" {
   description = "Jenkins EC2 instance type"
   type        = string
-  default     = "t3.xlarge"
+  default     = "t3.large"
 }
 
 variable "root_volume_size" {
