@@ -1,0 +1,92 @@
+# Pre-deployment Security and Cost Review
+
+## Project
+
+End-to-End CI/CD Pipeline on AWS EKS
+
+## Security Controls
+
+- Private EKS API endpoint.
+- Jenkins administration through AWS Systems Manager.
+- No inbound rules in the Jenkins security group module.
+- Jenkins IMDSv2 enforcement.
+- Encrypted Jenkins EBS volume.
+- S3 Terraform backend encryption and versioning.
+- S3 public access blocking.
+- Native Terraform state locking.
+- ECR immutable image tags.
+- ECR scan-on-push configuration.
+- Non-root application container.
+- Read-only application container filesystem.
+- Disabled container privilege escalation.
+- Disabled application service account token mounting.
+- Namespace-scoped Jenkins deployment access.
+- Private monitoring services.
+
+## Credential Handling
+
+AWS credentials must not be committed to Git.
+
+Terraform state, local backend configuration, private
+keys, kubeconfig and Docker credentials remain ignored.
+
+The local credential scan is a basic heuristic scan
+of selected tracked files. It does not replace a
+dedicated secret scanner or Git history audit.
+
+## EC2 Capacity
+
+The initial architecture uses:
+
+- One t3.xlarge Jenkins server: 4 vCPUs.
+- Two t3.medium EKS workers: 4 vCPUs.
+
+Initial capacity: 8 vCPUs.
+
+Maximum configured capacity: 12 vCPUs.
+
+Recommended regional quota: 16 vCPUs.
+
+Existing workloads and replacement operations must
+also be considered before provisioning.
+
+## Cost Management
+
+Verify current regional prices using AWS Pricing Calculator.
+
+Cost categories include EKS, EC2, EBS, NAT Gateway,
+ALB, public IPv4 addresses, ECR, CloudWatch,
+data transfer and applicable taxes.
+
+Use short demonstration sessions and remove
+billable infrastructure after testing.
+
+Configure AWS Budgets notifications before deployment.
+
+Budget notifications do not automatically stop charges.
+
+## Remaining Security and Runtime Reviews
+
+- Confirm effective IAM and Kubernetes permissions.
+- Confirm worker-node EBS encryption.
+- Validate private endpoint connectivity.
+- Validate container vulnerability scan results.
+- Validate SonarQube quality gate and webhook.
+- Validate monitoring and application health.
+- Use HTTPS for production deployments.
+- Review Jenkins elevated Docker permissions.
+- Review ECR image retention and rollback availability.
+- Verify actual Terraform plan before applying.
+
+## Deployment Restrictions
+
+Do not apply Terraform until quotas, costs,
+security findings and the final plan have been reviewed.
+
+Delete application Ingress and wait for ALB cleanup
+before removing the load balancer controller.
+
+Preserve the protected Terraform state bucket.
+
+Static configuration checks are not proof of
+runtime security or production readiness.
