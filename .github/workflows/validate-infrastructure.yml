@@ -1,0 +1,39 @@
+name: Validate infrastructure
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+      - name: Validate Terraform
+        run: |
+          set -euo pipefail
+          for directory in terraform/bootstrap terraform/environments/dev; do
+            terraform -chdir="$directory" init -backend=false -input=false
+            terraform -chdir="$directory" validate
+          done
+      - name: Validate shell scripts
+        run: |
+          set -euo pipefail
+          for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Check tracked credentials and account IDs
+        run: |
+          set -euo pipefail
+          if git grep -nE '(AKIA|ASIA)[A-Z0-9]{16}|arn:aws:iam::[0-9]{12}:|devops-terraform-state-[0-9]{12}' -- terraform scripts Jenkinsfile README.md; then
+            echo "Potential hardcoded AWS identity or credential found"
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test application
+        run: mvn -B -f application/pom.xml clean verify
