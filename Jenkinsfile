@@ -12,12 +12,19 @@ pipeline {
         pollSCM('H/5 * * * *')
     }
 
+    parameters {
+        string(name: 'TARGET_EKS_CLUSTER', defaultValue: 'devops-eks-cluster', description: 'Terraform EKS cluster output')
+        string(name: 'TARGET_ECR_REPOSITORY', defaultValue: 'devops-java-app', description: 'Terraform ECR repository name')
+    }
+
     environment {
         AWS_REGION = 'us-east-1'
         AWS_DEFAULT_REGION = 'us-east-1'
-        EKS_CLUSTER = 'devops-eks-cluster'
-        ECR_REPOSITORY = 'devops-java-app'
+        EKS_CLUSTER = "${params.TARGET_EKS_CLUSTER}"
+        ECR_REPOSITORY = "${params.TARGET_ECR_REPOSITORY}"
         NAMESPACE = 'devops'
+        MAVEN_OPTS = '-Xmx512m'
+        SONAR_SCANNER_JAVA_OPTS = '-Xmx512m'
         APP_NAME = 'devops-java-app'
         SONAR_PROJECT_KEY = 'devops-java-app'
     }
@@ -159,6 +166,7 @@ pipeline {
             steps {
                 sh '''
                     trivy image \
+                        --parallel 1 \
                         --scanners vuln \
                         --severity HIGH,CRITICAL \
                         --exit-code 1 \
