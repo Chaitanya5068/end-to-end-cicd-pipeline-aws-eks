@@ -10,6 +10,15 @@ serviceAccount:
 
 enablePodReadinessGateInject: true
 
+enableServiceMutatorWebhook: false
+
+controllerConfig:
+  featureGates:
+    ALBGatewayAPI: false
+    NLBGatewayAPI: false
+    GatewayListenerSet: false
+    GlobalAcceleratorController: false
+
 resources:
   requests:
     cpu: 100m

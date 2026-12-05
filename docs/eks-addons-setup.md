@@ -108,11 +108,22 @@ The Jenkins EKS access entry uses the Kubernetes group:
 
     devops-jenkins
 
-The namespace-scoped Role grants get, list and watch
-permissions for TargetGroupBindings.
+The namespace-scoped Role and RoleBinding explicitly grant
+the Jenkins group application deployment permissions for:
 
-The existing EKS namespace edit policy provides
-application deployment permissions.
+- Deployments and ReplicaSets.
+- Services and ConfigMaps.
+- Pods, logs, events and port forwarding.
+- Ingress resources.
+- Horizontal Pod Autoscalers.
+- Pod Disruption Budgets.
+- TargetGroupBindings (read-only).
+
+The custom Role contains no wildcard permissions.
+
+The existing AmazonEKSEditPolicy remains associated with
+the Jenkins EKS access entry. Effective permissions are
+additive and require runtime authorization testing.
 
 Verify effective permissions using the Jenkins identity:
 
@@ -138,11 +149,25 @@ readiness gates during application pod creation.
 
 ## Verify Application
 
-    bash scripts/verify-alb.sh
-
-To verify a specific deployed version:
+Supply the expected deployed application version:
 
     bash scripts/verify-alb.sh EXPECTED_VERSION
+
+The verification script checks:
+
+- ALB hostname availability.
+- Application health endpoint.
+- Application information endpoint.
+- Expected application version.
+- Environment and AWS region.
+- Application homepage availability.
+- Five consecutive successful verification cycles.
+
+Failed verification triggers the existing Jenkins rollback
+handling when a previous deployment revision is available.
+
+Retry limits are attempt-based. Successful responses do not
+prove that every registered ALB target is healthy.
 
 ## HPA Load Testing
 
@@ -229,10 +254,59 @@ Delete the Ingress before uninstalling the controller.
 - ALB verification does not inspect every target.
 - Helm upgrades may require separate CRD updates.
 
+## Pre-deployment Hardening
+
+### AWS Load Balancer Controller
+
+- Two controller replicas.
+- Pod readiness gate injection enabled.
+- Service mutator webhook disabled.
+- Unused Gateway API feature gates disabled.
+- Global Accelerator controller disabled.
+- IRSA service account annotation verification.
+
+Gateway API runtime dependencies must be confirmed
+during platform installation.
+
+### Metrics Server
+
+- Two replicas.
+- Pod Disruption Budget with minAvailable set to one.
+- Duplicate startup arguments removed.
+- Kubelet certificate verification retained.
+- Metrics collection interval of 15 seconds.
+
+### Secure EKS Connectivity
+
+The installation script verifies:
+
+- EKS cluster ACTIVE status.
+- Expected VPC ID.
+- Private-only API endpoint configuration.
+- Kubernetes endpoint identity.
+- Certificate authority data.
+- TLS server hostname.
+- IRSA role annotation.
+
+Direct private connectivity and the configured SSM
+tunnel are supported.
+
+See docs/private-eks-connectivity.md for administrator
+connection instructions.
+
 ## Validation Status
 
-Local Bash syntax, YAML parsing and Terraform
-configuration validation have passed.
+Local Bash syntax, YAML parsing, Helm configuration
+checks and Terraform configuration validation have passed.
 
-Live infrastructure deployment and end-to-end
-integration testing remain pending.
+The pre-deployment Terraform plan contains:
+
+- 50 resources to create.
+- 0 resources to update.
+- 0 resources to destroy.
+
+Jenkins EC2 user data occupies 15489 of 16384 bytes.
+
+Live controller startup, IRSA authentication, Jenkins
+authorization, ALB target registration, autoscaling,
+rolling deployments and rollback testing remain pending.

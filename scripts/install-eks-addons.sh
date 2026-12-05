@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+export AWS_PAGER=""
+
 AWS_REGION="${AWS_REGION:-us-east-1}"
 EKS_CLUSTER="${EKS_CLUSTER:-devops-eks-cluster}"
 
@@ -27,23 +29,67 @@ echo "===== Verifying AWS Identity ====="
 
 aws sts get-caller-identity
 
-echo "===== Verifying Kubernetes Access ====="
 
-kubectl cluster-info
 
-kubectl auth can-i create namespaces
-kubectl auth can-i create clusterroles
-kubectl auth can-i create customresourcedefinitions.apiextensions.k8s.io
+echo "===== Validating EKS Cluster Configuration ====="
+
+CLUSTER_STATUS=$(aws eks describe-cluster \
+    --region "$AWS_REGION" \
+    --name "$EKS_CLUSTER" \
+    --query 'cluster.status' \
+    --output text | tr -d '\r')
+
+CLUSTER_VPC=$(aws eks describe-cluster \
+    --region "$AWS_REGION" \
+    --name "$EKS_CLUSTER" \
+    --query 'cluster.resourcesVpcConfig.vpcId' \
+    --output text | tr -d '\r')
+
+PRIVATE_ACCESS=$(aws eks describe-cluster \
+    --region "$AWS_REGION" \
+    --name "$EKS_CLUSTER" \
+    --query 'cluster.resourcesVpcConfig.endpointPrivateAccess' \
+    --output text | tr -d '\r')
+
+PUBLIC_ACCESS=$(aws eks describe-cluster \
+    --region "$AWS_REGION" \
+    --name "$EKS_CLUSTER" \
+    --query 'cluster.resourcesVpcConfig.endpointPublicAccess' \
+    --output text | tr -d '\r')
+
+[[ "$CLUSTER_STATUS" == "ACTIVE" ]] || {
+    echo "ERROR: EKS cluster is not ACTIVE."
+    exit 1
+}
+
+[[ "$CLUSTER_VPC" == "$VPC_ID" ]] || {
+    echo "ERROR: EKS VPC ID mismatch."
+    exit 1
+}
+
+[[ "${PRIVATE_ACCESS,,}" == "true" ]] || {
+    echo "ERROR: Private endpoint is disabled."
+    exit 1
+}
+
+[[ "${PUBLIC_ACCESS,,}" == "false" ]] || {
+    echo "ERROR: Public endpoint is enabled or unknown."
+    exit 1
+}
+
+echo "[PASS] EKS cluster is ACTIVE."
+echo "[PASS] EKS VPC ID verified."
+echo "[PASS] Private-only endpoint verified."
 
 EXPECTED_ENDPOINT=$(aws eks describe-cluster \
     --region "$AWS_REGION" \
     --name "$EKS_CLUSTER" \
     --query 'cluster.endpoint' \
-    --output text)
+    --output text | tr -d '\r')
 
 ACTUAL_ENDPOINT=$(kubectl config view \
     --minify \
-    -o jsonpath='{.clusters[0].cluster.server}')
+    -o jsonpath='{.clusters[0].cluster.server}' | tr -d '\r')
 
 echo "===== Validating Secure EKS Connectivity ====="
 
@@ -53,21 +99,21 @@ EXPECTED_CA=$(aws eks describe-cluster \
     --region "$AWS_REGION" \
     --name "$EKS_CLUSTER" \
     --query 'cluster.certificateAuthority.data' \
-    --output text)
+    --output text | tr -d '\r')
 
 ACTUAL_CA=$(kubectl config view \
     --raw \
     --minify \
     --flatten \
-    -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+    -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | tr -d '\r')
 
 ACTUAL_TLS_NAME=$(kubectl config view \
     --minify \
-    -o jsonpath='{.clusters[0].cluster.tls-server-name}')
+    -o jsonpath='{.clusters[0].cluster.tls-server-name}' | tr -d '\r')
 
 INSECURE_TLS=$(kubectl config view \
     --minify \
-    -o jsonpath='{.clusters[0].cluster.insecure-skip-tls-verify}')
+    -o jsonpath='{.clusters[0].cluster.insecure-skip-tls-verify}' | tr -d '\r')
 
 if [ "$INSECURE_TLS" = "true" ]; then
     echo "ERROR: Insecure TLS configuration is not allowed."
@@ -111,6 +157,14 @@ fi
 
 echo "[PASS] EKS certificate authority verified."
 echo "[PASS] TLS verification enabled."
+
+echo "===== Verifying Kubernetes Access ====="
+
+kubectl --request-timeout=15s cluster-info
+
+kubectl --request-timeout=15s auth can-i create namespaces
+kubectl --request-timeout=15s auth can-i create clusterroles
+kubectl --request-timeout=15s auth can-i create customresourcedefinitions.apiextensions.k8s.io
 
 echo "===== Checking Worker Nodes ====="
 
@@ -159,10 +213,18 @@ kubectl wait \
 
 echo "===== Verifying Controller Service Account ====="
 
-kubectl get serviceaccount \
+ACTUAL_ROLE_ARN=$(kubectl get serviceaccount \
     aws-load-balancer-controller \
     -n kube-system \
-    -o yaml
+    -o jsonpath='{.metadata.annotations.eks\.amazonaws\.com/role-arn}' \
+    | tr -d '\r')
+
+if [ "$ACTUAL_ROLE_ARN" != "$ALB_ROLE_ARN" ]; then
+    echo "ERROR: IRSA role annotation mismatch."
+    exit 1
+fi
+
+echo "[PASS] ALB controller IRSA annotation verified."
 
 echo "===== Configuring ALB IngressClass ====="
 
@@ -171,7 +233,7 @@ if ! kubectl get ingressclass alb >/dev/null 2>&1; then
 fi
 
 CONTROLLER=$(kubectl get ingressclass alb \
-    -o jsonpath='{.spec.controller}')
+    -o jsonpath='{.spec.controller}' | tr -d '\r')
 
 if [ "$CONTROLLER" != "ingress.k8s.aws/alb" ]; then
     echo "ERROR: Incorrect ALB IngressClass controller."
