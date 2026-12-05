@@ -217,3 +217,92 @@ Remove-Item Env:AWS_ACCESS_KEY_ID,Env:AWS_SECRET_ACCESS_KEY,Env:AWS_SESSION_TOKE
 
 Do not delete shared AWS profiles or existing Terraform state as part of
 credential cleanup. Preserve secure access for future plan and destroy operations.
+
+
+### Initialize a fresh deployment
+
+Run the following in PowerShell 7 from a fresh repository checkout, after
+entering credentials as described above. This creates only the state bucket
+after Terraform's interactive approval, then initializes the dev backend and
+plans the infrastructure. It does not apply the dev plan. Do not use this
+fresh-deployment procedure to resume an existing deployment.
+
+```powershell
+& {
+    $ErrorActionPreference = "Stop"
+    function Check { if ($LASTEXITCODE -ne 0) { throw "Command failed: $LASTEXITCODE" } }
+    $root = (Get-Location).Path
+    $boot = Join-Path $root "terraform/bootstrap"
+    $dev = Join-Path $root "terraform/environments/dev"
+    if ((Test-Path "$boot/terraform.tfstate") -or
+        (Test-Path "$boot/terraform.tfvars") -or
+        (Test-Path "$boot/terraform.tfvars.json") -or
+        (Test-Path "$dev/backend.tf.json") -or
+        (Test-Path "$dev/backend.tf") -or
+        (Test-Path "$dev/terraform.tfvars") -or
+        (Test-Path "$boot/.terraform") -or
+        (Test-Path "$dev/.terraform")) {
+        throw "Existing deployment configuration detected; resume it instead."
+    }
+    $identity = aws sts get-caller-identity --output json
+    Check
+    $identity = $identity | ConvertFrom-Json
+    $admin = $identity.Arn
+    if ($admin -notmatch '^arn:aws:iam::[0-9]{12}:(user|role)/.+$') {
+        $admin = Read-Host "Enter the authorized IAM user or role ARN (not STS session ARN)"
+    }
+    if ($admin -notmatch ("^arn:aws:iam::" + $identity.Account + ":(user|role)/.+$")) {
+        throw "Invalid EKS administrator ARN"
+    }
+    $id = (Get-Date -Format yyyyMMdd) + "-" + ([guid]::NewGuid().ToString("N").Substring(0,8))
+    $zones = aws ec2 describe-availability-zones --region us-east-1 --filters Name=state,Values=available Name=zone-type,Values=availability-zone --query "AvailabilityZones[].ZoneName" --output json
+    Check
+    $zones = @($zones | ConvertFrom-Json | Sort-Object | Select-Object -First 2)
+    if ($zones.Count -ne 2) { throw "Two availability zones required" }
+    $quota = aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --region us-east-1 --query Quota.Value --output text
+    Check
+    if ([double]$quota -lt 6) { throw "At least six available standard vCPUs required" }
+    $active = aws ec2 describe-instances --region us-east-1 --filters Name=instance-state-name,Values=pending,running,stopping,shutting-down --query "Reservations[].Instances[].InstanceId" --output json
+    Check
+    if (@($active | ConvertFrom-Json | Where-Object { $_ }).Count) { throw "Review existing EC2 capacity first" }
+    $encrypted = aws ec2 get-ebs-encryption-by-default --region us-east-1 --query EbsEncryptionByDefault --output text
+    Check
+    if ($encrypted -ne "True") { throw "Enable regional EBS default encryption before deployment" }
+    @{ deployment_id = $id } | ConvertTo-Json | Set-Content "$boot/terraform.tfvars.json" -Encoding utf8
+    Push-Location $boot
+    try {
+        terraform init
+        Check
+        terraform validate
+        Check
+        terraform apply
+        Check
+        $cfg = terraform output -json backend_config
+        Check
+        $cfg = $cfg | ConvertFrom-Json
+    } finally { Pop-Location }
+    aws s3api head-bucket --bucket $cfg.bucket --expected-bucket-owner $identity.Account --region us-east-1
+    Check
+    $backend = @{ terraform = @{ backend = @{ s3 = $cfg } } } | ConvertTo-Json -Depth 10
+    $backend | Set-Content "$dev/backend.tf.json" -Encoding utf8
+    $vars = Get-Content "$dev/terraform.tfvars.example" -Raw
+    $vars = $vars -replace 'arn:aws:iam::ACCOUNT-ID:user/ADMIN-USERNAME', $admin
+    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
+    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
+    Push-Location $dev
+    try {
+        terraform init
+        Check
+        terraform validate
+        Check
+        terraform plan -out=deployment.tfplan
+        Check
+    } finally { Pop-Location }
+}
+```
+
+Keep the bootstrap state, deployment variables and generated backend securely
+backed up. Never commit them. If any step fails, inspect the existing files and
+state before resuming; do not rerun the fresh bootstrap blindly. Review the
+plan, costs and quota before applying. The default resource names still
+require one active deployment per account/region.
