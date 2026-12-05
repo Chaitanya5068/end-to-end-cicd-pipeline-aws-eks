@@ -76,7 +76,7 @@ variable "ecr_repository_name" {
 variable "jenkins_instance_type" {
   description = "Jenkins EC2 instance type"
   type        = string
-  default     = "t3.xlarge"
+  default     = "t3.large"
 }
 
 variable "jenkins_root_volume_size" {
@@ -144,7 +144,7 @@ variable "eks_node_desired_size" {
 variable "eks_node_max_size" {
   description = "Maximum worker nodes"
   type        = number
-  default     = 4
+  default     = 2
 }
 
 variable "eks_node_disk_size" {
