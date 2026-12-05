@@ -34,7 +34,7 @@ locals {
     "\n"
   )
 
-  user_data_base64 = base64encode(local.user_data)
+  user_data_base64 = base64gzip(local.user_data)
 
   user_data_size = (
     length(local.user_data_base64) * 3 / 4
@@ -59,7 +59,7 @@ resource "aws_instance" "jenkins" {
     aws_vpc_security_group_egress_rule.jenkins_outbound
   ]
 
-  user_data                   = local.user_data
+  user_data_base64            = local.user_data_base64
   user_data_replace_on_change = true
 
   monitoring = false
