@@ -45,10 +45,72 @@ ACTUAL_ENDPOINT=$(kubectl config view \
     --minify \
     -o jsonpath='{.clusters[0].cluster.server}')
 
-if [ "$EXPECTED_ENDPOINT" != "$ACTUAL_ENDPOINT" ]; then
-    echo "ERROR: Kubernetes context does not match expected EKS cluster."
+echo "===== Validating Secure EKS Connectivity ====="
+
+EXPECTED_HOST="${EXPECTED_ENDPOINT#https://}"
+
+EXPECTED_CA=$(aws eks describe-cluster \
+    --region "$AWS_REGION" \
+    --name "$EKS_CLUSTER" \
+    --query 'cluster.certificateAuthority.data' \
+    --output text)
+
+ACTUAL_CA=$(kubectl config view \
+    --raw \
+    --minify \
+    --flatten \
+    -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+
+ACTUAL_TLS_NAME=$(kubectl config view \
+    --minify \
+    -o jsonpath='{.clusters[0].cluster.tls-server-name}')
+
+INSECURE_TLS=$(kubectl config view \
+    --minify \
+    -o jsonpath='{.clusters[0].cluster.insecure-skip-tls-verify}')
+
+if [ "$INSECURE_TLS" = "true" ]; then
+    echo "ERROR: Insecure TLS configuration is not allowed."
     exit 1
 fi
+
+if [ -z "$EXPECTED_CA" ] || \
+   [ "$EXPECTED_CA" = "None" ] || \
+   [ "$EXPECTED_CA" != "$ACTUAL_CA" ]; then
+    echo "ERROR: EKS certificate authority does not match."
+    exit 1
+fi
+
+if [ "$EXPECTED_ENDPOINT" = "$ACTUAL_ENDPOINT" ]; then
+
+    if [ -n "$ACTUAL_TLS_NAME" ] && \
+       [ "$ACTUAL_TLS_NAME" != "$EXPECTED_HOST" ]; then
+        echo "ERROR: Unexpected TLS server name."
+        exit 1
+    fi
+
+    echo "[PASS] Direct EKS endpoint verified."
+
+elif [ "$ACTUAL_ENDPOINT" = "https://127.0.0.1:16443" ]; then
+
+    if [ "$ACTUAL_TLS_NAME" != "$EXPECTED_HOST" ]; then
+        echo "ERROR: SSM tunnel TLS server name does not match."
+        exit 1
+    fi
+
+    echo "[PASS] Secure SSM tunnel endpoint verified."
+
+else
+
+    echo "ERROR: Unexpected Kubernetes endpoint."
+    echo "Expected: $EXPECTED_ENDPOINT"
+    echo "Actual:   $ACTUAL_ENDPOINT"
+    exit 1
+
+fi
+
+echo "[PASS] EKS certificate authority verified."
+echo "[PASS] TLS verification enabled."
 
 echo "===== Checking Worker Nodes ====="
 
