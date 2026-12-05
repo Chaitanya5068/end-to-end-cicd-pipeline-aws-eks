@@ -23,11 +23,27 @@ chmod 700 "$SCRIPT_DIR"/*.sh
 echo "Installation scripts extracted successfully"
 
 # Ensure the AWS SSM Agent is installed and running
-if ! snap list amazon-ssm-agent >/dev/null 2>&1; then
-    snap install amazon-ssm-agent --classic
-fi
+if systemctl cat amazon-ssm-agent.service >/dev/null 2>&1; then
 
-snap start --enable amazon-ssm-agent
+    systemctl enable --now amazon-ssm-agent
+
+else
+
+    if ! command -v snap >/dev/null 2>&1; then
+        apt-get update
+        apt-get install -y snapd
+    fi
+
+    systemctl enable --now snapd.socket
+
+    if ! snap list amazon-ssm-agent >/dev/null 2>&1; then
+        snap wait system seed.loaded
+        snap install amazon-ssm-agent --classic
+    fi
+
+    snap start --enable amazon-ssm-agent
+
+fi
 
 echo "Starting automated tool installation"
 

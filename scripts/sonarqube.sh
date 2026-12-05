@@ -3,7 +3,9 @@ set -euo pipefail
 
 echo "===== Installing SonarQube ====="
 
-# Configure Linux kernel requirements
+# SonarQube Community 26.12.0.136340, Linux AMD64.
+SONAR_IMAGE="sonarqube@sha256:3716d75ab09e213b7147a5cf672e6a47e754aa9d10bcd4f30c6a6af24c1687ac"
+
 sudo tee /etc/sysctl.d/99-sonarqube.conf > /dev/null <<EOF
 vm.max_map_count=524288
 fs.file-max=131072
@@ -11,15 +13,27 @@ EOF
 
 sudo sysctl --system
 
-# Create persistent Docker volumes
 sudo docker volume create sonarqube_data
 sudo docker volume create sonarqube_logs
 sudo docker volume create sonarqube_extensions
 
-# Start SonarQube if not already running
 if sudo docker container inspect sonarqube >/dev/null 2>&1; then
+
+    EXISTING_IMAGE=$(sudo docker inspect \
+        --format '{{.Config.Image}}' sonarqube)
+
+    if [ "$EXISTING_IMAGE" != "$SONAR_IMAGE" ]; then
+        echo "ERROR: Existing SonarQube uses a different image."
+        echo "Review the existing container before upgrading."
+        exit 1
+    fi
+
     sudo docker start sonarqube
+
 else
+
+    sudo docker pull "$SONAR_IMAGE"
+
     sudo docker run -d \
         --name sonarqube \
         --restart unless-stopped \
@@ -30,7 +44,8 @@ else
         -v sonarqube_data:/opt/sonarqube/data \
         -v sonarqube_logs:/opt/sonarqube/logs \
         -v sonarqube_extensions:/opt/sonarqube/extensions \
-        sonarqube:community
+        "$SONAR_IMAGE"
+
 fi
 
 sudo docker ps --filter name=sonarqube
