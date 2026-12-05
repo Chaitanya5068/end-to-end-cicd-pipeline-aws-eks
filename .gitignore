@@ -72,3 +72,5 @@ Desktop.ini
 
 # Temporary Docker authentication
 .docker/
+
+/terraform/environments/dev/backend.tf.json
