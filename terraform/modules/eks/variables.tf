@@ -80,7 +80,7 @@ variable "node_desired_size" {
 variable "node_max_size" {
   description = "Maximum number of worker nodes"
   type        = number
-  default     = 4
+  default     = 2
 }
 
 variable "node_disk_size" {
