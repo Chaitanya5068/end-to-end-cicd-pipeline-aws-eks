@@ -27,9 +27,12 @@ jobs:
       - name: Check tracked credentials and account IDs
         run: |
           set -euo pipefail
-          if git grep -nE '(AKIA|ASIA)[A-Z0-9]{16}|arn:aws:iam::[0-9]{12}:|devops-terraform-state-[0-9]{12}' -- terraform scripts Jenkinsfile README.md; then
+          if git grep -IlE '(AKIA|ASIA)[A-Z0-9]{16}|arn:aws:iam::[0-9]{12}:|devops-terraform-state-[0-9]{12}' -- terraform scripts Jenkinsfile README.md; then
             echo "Potential hardcoded AWS identity or credential found"
             exit 1
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
           fi
       - uses: actions/setup-java@v4
         with:
