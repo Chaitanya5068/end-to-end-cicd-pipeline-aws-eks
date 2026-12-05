@@ -24,7 +24,7 @@ output "ami_id" {
 }
 
 output "user_data_size_bytes" {
-  description = "Rendered EC2 user-data size in bytes"
+  description = "Compressed EC2 user-data size in bytes"
   value       = local.user_data_size
 }
 
