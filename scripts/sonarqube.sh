@@ -28,6 +28,7 @@ if sudo docker container inspect sonarqube >/dev/null 2>&1; then
         exit 1
     fi
 
+    sudo docker update --memory 4g --memory-swap 4g sonarqube
     sudo docker start sonarqube
 
 else
@@ -36,6 +37,7 @@ else
 
     sudo docker run -d \
         --name sonarqube \
+        --memory 4g --memory-swap 4g \
         --restart unless-stopped \
         --add-host=host.docker.internal:host-gateway \
         -p 127.0.0.1:9000:9000 \
