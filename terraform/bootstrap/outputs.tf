@@ -22,5 +22,6 @@ output "backend_config" {
     region       = var.aws_region
     encrypt      = true
     use_lockfile = true
+    allowed_account_ids = [data.aws_caller_identity.current.account_id]
   }
 }
