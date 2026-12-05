@@ -255,14 +255,14 @@ fresh-deployment procedure to resume an existing deployment.
         throw "Invalid EKS administrator ARN"
     }
     $id = (Get-Date -Format yyyyMMdd) + "-" + ([guid]::NewGuid().ToString("N").Substring(0,8))
-    $zones = aws ec2 describe-availability-zones --region us-east-1 --filters Name=state,Values=available Name=zone-type,Values=availability-zone --query "AvailabilityZones[].ZoneName" --output json
+    $zones = aws ec2 describe-availability-zones --region us-east-1 --filters 'Name=state,Values=available' 'Name=zone-type,Values=availability-zone' --query "AvailabilityZones[].ZoneName" --output json
     Check
     $zones = @($zones | ConvertFrom-Json | Sort-Object | Select-Object -First 2)
     if ($zones.Count -ne 2) { throw "Two availability zones required" }
     $quota = aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --region us-east-1 --query Quota.Value --output text
     Check
     if ([double]$quota -lt 6) { throw "At least six available standard vCPUs required" }
-    $active = aws ec2 describe-instances --region us-east-1 --filters Name=instance-state-name,Values=pending,running,stopping,shutting-down --query "Reservations[].Instances[].InstanceId" --output json
+    $active = aws ec2 describe-instances --region us-east-1 --filters 'Name=instance-state-name,Values=pending,running,stopping,shutting-down' --query "Reservations[].Instances[].InstanceId" --output json
     Check
     if (@($active | ConvertFrom-Json | Where-Object { $_ }).Count) { throw "Review existing EC2 capacity first" }
     $encrypted = aws ec2 get-ebs-encryption-by-default --region us-east-1 --query EbsEncryptionByDefault --output text
@@ -288,8 +288,13 @@ fresh-deployment procedure to resume an existing deployment.
     $vars = Get-Content "$dev/terraform.tfvars.example" -Raw
     $vars = $vars -replace 'arn:aws:iam::ACCOUNT-ID:user/ADMIN-USERNAME', $admin
     $prefix = "devops-$id"
-    $vars = $vars -replace '(?m)^name_prefix\s*=.*
-    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
+    $names = @{ name_prefix = $prefix; vpc_name = "$prefix-vpc"; eks_cluster_name = "$prefix-eks"; ecr_repository_name = "$prefix-app" }
+    foreach ($name in $names.Keys) {
+        $pattern = '(?m)^' + $name + '\s*=.*$'
+        if ($vars -notmatch $pattern) { throw "Missing variable: $name" }
+        $vars = [regex]::Replace($vars, $pattern, ($name + ' = "' + $names[$name] + '"'))
+    }
+    $vars = [regex]::Replace($vars, '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress)))
     $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
     Push-Location $dev
     try {
@@ -303,94 +308,7 @@ fresh-deployment procedure to resume an existing deployment.
 }
 ```
 
-Keep the bootstrap state, deployment variables and generated backend securely
-backed up. Never commit them. If any step fails, inspect the existing files and
-state before resuming; do not rerun the fresh bootstrap blindly. Review the
-plan, costs and quota before applying. The default resource names still
-require one active deployment per account/region.
-, ('name_prefix = "' + $prefix + '"')
-    $vars = $vars -replace '(?m)^vpc_name\s*=.*
-    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
-    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
-    Push-Location $dev
-    try {
-        terraform init
-        Check
-        terraform validate
-        Check
-        terraform plan -out=deployment.tfplan
-        Check
-    } finally { Pop-Location }
-}
-```
-
-Keep the bootstrap state, deployment variables and generated backend securely
-backed up. Never commit them. If any step fails, inspect the existing files and
-state before resuming; do not rerun the fresh bootstrap blindly. Review the
-plan, costs and quota before applying. The default resource names still
-require one active deployment per account/region.
-, ('vpc_name = "' + $prefix + '-vpc"')
-    $vars = $vars -replace '(?m)^eks_cluster_name\s*=.*
-    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
-    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
-    Push-Location $dev
-    try {
-        terraform init
-        Check
-        terraform validate
-        Check
-        terraform plan -out=deployment.tfplan
-        Check
-    } finally { Pop-Location }
-}
-```
-
-Keep the bootstrap state, deployment variables and generated backend securely
-backed up. Never commit them. If any step fails, inspect the existing files and
-state before resuming; do not rerun the fresh bootstrap blindly. Review the
-plan, costs and quota before applying. The default resource names still
-require one active deployment per account/region.
-, ('eks_cluster_name = "' + $prefix + '-eks"')
-    $vars = $vars -replace '(?m)^ecr_repository_name\s*=.*
-    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
-    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
-    Push-Location $dev
-    try {
-        terraform init
-        Check
-        terraform validate
-        Check
-        terraform plan -out=deployment.tfplan
-        Check
-    } finally { Pop-Location }
-}
-```
-
-Keep the bootstrap state, deployment variables and generated backend securely
-backed up. Never commit them. If any step fails, inspect the existing files and
-state before resuming; do not rerun the fresh bootstrap blindly. Review the
-plan, costs and quota before applying. The default resource names still
-require one active deployment per account/region.
-, ('ecr_repository_name = "' + $prefix + '-app"')
-    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
-    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
-    Push-Location $dev
-    try {
-        terraform init
-        Check
-        terraform validate
-        Check
-        terraform plan -out=deployment.tfplan
-        Check
-    } finally { Pop-Location }
-}
-```
-
-Keep the bootstrap state, deployment variables and generated backend securely
-backed up. Never commit them. If any step fails, inspect the existing files and
-state before resuming; do not rerun the fresh bootstrap blindly. Review the
-plan, costs and quota before applying. The default resource names still
-require one active deployment per account/region.
+Keep bootstrap state, deployment variables and backend securely backed up outside Git. Review the plan and costs before applying. Resume existing deployments rather than regenerating their IDs.
 
 ### Deployment-specific targets
 
