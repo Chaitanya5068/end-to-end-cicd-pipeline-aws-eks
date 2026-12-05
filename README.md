@@ -395,3 +395,19 @@ require one active deployment per account/region.
 ### Deployment-specific targets
 
 The fresh setup generates unique IAM prefixes, VPC, EKS and ECR names. Set Jenkins build parameters to the Terraform outputs, and export EKS_CLUSTER to the actual cluster name before running administrative Bash scripts. Use the correct deployment checkout and state for every operation. Concurrent deployment capacity is not guaranteed; the conservative EC2 preflight still requires no active instances.
+
+### CloudShell provisioning
+
+Use an authorized CloudShell session in us-east-1 and a dedicated checkout. Install Terraform from the official HashiCorp Linux release archive and verify its SHA256 checksum. Use CloudShell session credentials; do not configure persistent keys. After bootstrap apply and dev variable configuration, generate the backend:
+
+```bash
+set -euo pipefail
+cd terraform/bootstrap
+terraform output -json backend_config | python3 -c 'import json,sys; print(json.dumps({"terraform":{"backend":{"s3":json.load(sys.stdin)}}},indent=2))' > ../environments/dev/backend.tf.json
+cd ../environments/dev
+terraform init
+terraform validate
+terraform plan -out=deployment.tfplan
+```
+
+Back up bootstrap state securely outside Git. Do not grant the Jenkins role infrastructure administrator permissions or copy administrator keys to Jenkins. Private EKS administration requires authorized network connectivity and a separate administrator identity.
