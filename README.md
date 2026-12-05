@@ -316,16 +316,115 @@ The fresh setup generates unique IAM prefixes, VPC, EKS and ECR names. Set Jenki
 
 ### CloudShell provisioning
 
-Use an authorized CloudShell session in us-east-1 and a dedicated checkout. Install Terraform from the official HashiCorp Linux release archive and verify its SHA256 checksum. Use CloudShell session credentials; do not configure persistent keys. After bootstrap apply and dev variable configuration, generate the backend:
+Open an authorized AWS CloudShell session in us-east-1. Use a dedicated
+checkout of the reviewed branch. CloudShell provides session credentials;
+do not run aws configure or copy administrator keys to Jenkins.
+
+Install Terraform in the current session (Linux x86_64 or arm64).
+The checksum is retrieved from the official release server over HTTPS.
 
 ```bash
+(
 set -euo pipefail
-cd terraform/bootstrap
-terraform output -json backend_config | python3 -c 'import json,sys; print(json.dumps({"terraform":{"backend":{"s3":json.load(sys.stdin)}}},indent=2))' > ../environments/dev/backend.tf.json
-cd ../environments/dev
-terraform init
-terraform validate
-terraform plan -out=deployment.tfplan
+version=1.17.2
+case "$(uname -m)" in
+  x86_64) arch=amd64 ;;
+  aarch64) arch=arm64 ;;
+  *) echo "Unsupported architecture"; exit 1 ;;
+esac
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+archive="terraform_${version}_linux_${arch}.zip"
+base="https://releases.hashicorp.com/terraform/$version"
+curl -fsSLO "$base/$archive"
+curl -fsSLO "$base/terraform_${version}_SHA256SUMS"
+grep -F "  $archive" "terraform_${version}_SHA256SUMS" | sha256sum -c -
+mkdir -p "$HOME/bin"
+unzip -o "$archive" -d "$HOME/bin"
+)
+export PATH="$HOME/bin:$PATH"
+terraform version
 ```
 
-Back up bootstrap state securely outside Git. Do not grant the Jenkins role infrastructure administrator permissions or copy administrator keys to Jenkins. Private EKS administration requires authorized network connectivity and a separate administrator identity.
+From the repository root, run the following once for a fresh deployment.
+It checks account identity, regional capacity and encryption, generates
+a stable deployment ID and configuration, and creates a bootstrap plan
+only. No AWS resources are created by this block.
+
+```bash
+(
+set -euo pipefail
+umask 077
+export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
+boot=terraform/bootstrap
+dev=terraform/environments/dev
+for f in "$boot/terraform.tfstate" "$boot/terraform.tfvars" "$boot/terraform.tfvars.json" "$boot/.terraform" "$dev/backend.tf" "$dev/backend.tf.json" "$dev/terraform.tfvars" "$dev/terraform.tfvars.json" "$dev/.terraform"; do
+  test ! -e "$f" || { echo "Existing deployment: resume instead"; exit 1; }
+done
+account=$(aws sts get-caller-identity --query Account --output text)
+[[ "$account" =~ ^[0-9]{12}$ ]]
+read -r -p "Authorized EKS IAM user or role ARN: " admin
+[[ "$admin" =~ ^arn:aws:iam::${account}:(user|role)/.+$ ]]
+zones=$(aws ec2 describe-availability-zones --filters Name=state,Values=available Name=zone-type,Values=availability-zone --query 'AvailabilityZones[].ZoneName' --output json)
+quota=$(aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --query Quota.Value --output text)
+active=$(aws ec2 describe-instances --filters Name=instance-state-name,Values=pending,running,stopping,shutting-down --query 'Reservations[].Instances[].InstanceId' --output json)
+encrypted=$(aws ec2 get-ebs-encryption-by-default --query EbsEncryptionByDefault --output text)
+[[ "${encrypted,,}" == true ]]
+export account admin zones quota active
+python3 - <<'PY'
+import os,json,re,datetime,secrets,pathlib
+assert float(os.environ["quota"]) >= 6, "Insufficient vCPU quota"
+assert not json.loads(os.environ["active"]), "Review existing EC2 capacity"
+zones=sorted(json.loads(os.environ["zones"]))[:2]
+assert len(zones)==2
+id=datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")+"-"+secrets.token_hex(4)
+prefix="devops-"+id
+boot=pathlib.Path("terraform/bootstrap")
+dev=pathlib.Path("terraform/environments/dev")
+values={"name_prefix":prefix,"vpc_name":prefix+"-vpc","eks_cluster_name":prefix+"-eks","ecr_repository_name":prefix+"-app","eks_admin_principal_arn":os.environ["admin"],"availability_zones":zones}
+text=(dev/"terraform.tfvars.example").read_text()
+for key,value in values.items():
+    pattern=r"(?m)^"+key+r"\s*=\s*"+(r"\[[\s\S]*?\]" if isinstance(value,list) else r'"[^"\n]*"')
+    text,count=re.subn(pattern,lambda m:key+" = "+json.dumps(value),text)
+    assert count==1,key
+(boot/"terraform.tfvars.json").write_text(json.dumps({"deployment_id":id})+"\n")
+(dev/"terraform.tfvars").write_text(text)
+PY
+terraform -chdir="$boot" init -input=false
+terraform -chdir="$boot" validate
+terraform -chdir="$boot" plan -out=bootstrap.tfplan
+)
+```
+
+Review the bootstrap plan before explicitly applying it. Only after approval,
+run the next block to create the state bucket and prepare the main plan.
+This creates billable storage if approved; it does not apply the main plan.
+
+```bash
+(
+set -euo pipefail
+umask 077
+export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
+boot=terraform/bootstrap
+dev=terraform/environments/dev
+read -r -p "Type APPLY-BOOTSTRAP to create the state bucket: " answer
+[[ "$answer" == APPLY-BOOTSTRAP ]]
+terraform -chdir="$boot" apply bootstrap.tfplan
+cfg=$(terraform -chdir="$boot" output -json backend_config)
+account=$(aws sts get-caller-identity --query Account --output text)
+bucket=$(printf '%s' "$cfg" | python3 -c 'import json,sys; print(json.load(sys.stdin)["bucket"])')
+aws s3api head-bucket --bucket "$bucket" --expected-bucket-owner "$account"
+printf '%s' "$cfg" | python3 -c 'import json,sys; print(json.dumps({"terraform":{"backend":{"s3":json.load(sys.stdin)}}},indent=2))' > "$dev/backend.tf.json"
+terraform -chdir="$dev" init -input=false
+terraform -chdir="$dev" validate
+terraform -chdir="$dev" plan -out=deployment.tfplan
+)
+```
+
+Keep the bootstrap state and generated files in a secure backup outside Git.
+CloudShell home storage is limited; check free space before provider downloads.
+If a step fails, inspect existing state and resume rather than rerunning the
+fresh setup. Do not grant Jenkins infrastructure administrator permissions.
+Private EKS administration requires authorized network connectivity and a
+separate administrator identity. Live provisioning remains unverified.
