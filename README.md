@@ -159,3 +159,61 @@ see [Monitoring Setup](docs/monitoring-setup.md).
 
 The monitoring configuration has passed offline validation.
 Live AWS EKS deployment and runtime verification are pending.
+
+
+## Reusable AWS deployment (pre-deployment)
+
+The supported region is currently us-east-1. Use a dedicated deployment checkout
+and authorized AWS credentials. Prefer temporary credentials. Terraform and AWS CLI
+use the same process environment; do not put secrets in Terraform variables,
+backend files, shell history or Jenkins configuration.
+
+For a new deployment, in PowerShell, enter credentials without echoing secrets:
+
+```powershell
+$env:AWS_ACCESS_KEY_ID = Read-Host "AWS access key ID"
+$env:AWS_SECRET_ACCESS_KEY = Read-Host "AWS secret access key" -MaskInput
+$token = Read-Host "Session token (empty for long-lived credentials)" -MaskInput
+if ($token) { $env:AWS_SESSION_TOKEN = $token } else {
+    Remove-Item Env:AWS_SESSION_TOKEN -ErrorAction SilentlyContinue
+}
+Remove-Variable token
+$env:AWS_REGION = "us-east-1"
+aws sts get-caller-identity
+```
+
+Use PowerShell 7. Do not continue if the returned identity is not the intended
+deployment identity. CloudShell users may instead use its existing session.
+
+For a fresh bootstrap only, generate a stable ID and save it in the ignored
+bootstrap terraform.tfvars file:
+
+```powershell
+$id = (Get-Date -Format yyyyMMdd) + "-" + ([guid]::NewGuid().ToString("N").Substring(0,8))
+```
+
+Set `deployment_id` to this value once. Never regenerate it for an existing
+deployment. The empty default preserves the legacy bucket naming scheme.
+Do not set a new ID against an existing bootstrap state. Preserve that state
+and its bucket. The bootstrap output `backend_config` provides the bucket,
+region, state key, locking and allowed account settings for the dev backend.
+The generated backend must remain ignored by Git.
+
+The default EC2 sizing is one t3.large Jenkins server and two t3.medium
+workers (6 vCPUs total). Check regional quota, available capacity and EBS
+encryption before provisioning. Configure one Jenkins executor and use the
+Terraform cluster and repository outputs as Jenkins build parameters.
+
+The current implementation is intended for one active deployment per AWS
+account and region with default resource names. Separate buckets alone do
+not isolate AWS resource names. Full concurrent deployment isolation and
+automatic backend generation are not yet validated.
+
+After the session, clear process credentials:
+
+```powershell
+Remove-Item Env:AWS_ACCESS_KEY_ID,Env:AWS_SECRET_ACCESS_KEY,Env:AWS_SESSION_TOKEN -ErrorAction SilentlyContinue
+```
+
+Do not delete shared AWS profiles or existing Terraform state as part of
+credential cleanup. Preserve secure access for future plan and destroy operations.
