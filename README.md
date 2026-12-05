@@ -206,8 +206,8 @@ Terraform cluster and repository outputs as Jenkins build parameters.
 
 The current implementation is intended for one active deployment per AWS
 account and region with default resource names. Separate buckets alone do
-not isolate AWS resource names. Full concurrent deployment isolation and
-automatic backend generation are not yet validated.
+not isolate AWS resource names. The fresh setup below generates the backend;
+live validation is pending.
 
 After the session, clear process credentials:
 
@@ -267,7 +267,7 @@ fresh-deployment procedure to resume an existing deployment.
     if (@($active | ConvertFrom-Json | Where-Object { $_ }).Count) { throw "Review existing EC2 capacity first" }
     $encrypted = aws ec2 get-ebs-encryption-by-default --region us-east-1 --query EbsEncryptionByDefault --output text
     Check
-    if ($encrypted -ne "True") { throw "Enable regional EBS default encryption before deployment" }
+    if ($encrypted -notmatch "^true$") { throw "Enable regional EBS default encryption before deployment" }
     @{ deployment_id = $id } | ConvertTo-Json | Set-Content "$boot/terraform.tfvars.json" -Encoding utf8
     Push-Location $boot
     try {
