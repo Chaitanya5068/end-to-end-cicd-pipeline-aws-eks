@@ -287,6 +287,8 @@ fresh-deployment procedure to resume an existing deployment.
     $backend | Set-Content "$dev/backend.tf.json" -Encoding utf8
     $vars = Get-Content "$dev/terraform.tfvars.example" -Raw
     $vars = $vars -replace 'arn:aws:iam::ACCOUNT-ID:user/ADMIN-USERNAME', $admin
+    $prefix = "devops-$id"
+    $vars = $vars -replace '(?m)^name_prefix\s*=.*
     $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
     $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
     Push-Location $dev
@@ -306,3 +308,90 @@ backed up. Never commit them. If any step fails, inspect the existing files and
 state before resuming; do not rerun the fresh bootstrap blindly. Review the
 plan, costs and quota before applying. The default resource names still
 require one active deployment per account/region.
+, ('name_prefix = "' + $prefix + '"')
+    $vars = $vars -replace '(?m)^vpc_name\s*=.*
+    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
+    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
+    Push-Location $dev
+    try {
+        terraform init
+        Check
+        terraform validate
+        Check
+        terraform plan -out=deployment.tfplan
+        Check
+    } finally { Pop-Location }
+}
+```
+
+Keep the bootstrap state, deployment variables and generated backend securely
+backed up. Never commit them. If any step fails, inspect the existing files and
+state before resuming; do not rerun the fresh bootstrap blindly. Review the
+plan, costs and quota before applying. The default resource names still
+require one active deployment per account/region.
+, ('vpc_name = "' + $prefix + '-vpc"')
+    $vars = $vars -replace '(?m)^eks_cluster_name\s*=.*
+    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
+    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
+    Push-Location $dev
+    try {
+        terraform init
+        Check
+        terraform validate
+        Check
+        terraform plan -out=deployment.tfplan
+        Check
+    } finally { Pop-Location }
+}
+```
+
+Keep the bootstrap state, deployment variables and generated backend securely
+backed up. Never commit them. If any step fails, inspect the existing files and
+state before resuming; do not rerun the fresh bootstrap blindly. Review the
+plan, costs and quota before applying. The default resource names still
+require one active deployment per account/region.
+, ('eks_cluster_name = "' + $prefix + '-eks"')
+    $vars = $vars -replace '(?m)^ecr_repository_name\s*=.*
+    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
+    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
+    Push-Location $dev
+    try {
+        terraform init
+        Check
+        terraform validate
+        Check
+        terraform plan -out=deployment.tfplan
+        Check
+    } finally { Pop-Location }
+}
+```
+
+Keep the bootstrap state, deployment variables and generated backend securely
+backed up. Never commit them. If any step fails, inspect the existing files and
+state before resuming; do not rerun the fresh bootstrap blindly. Review the
+plan, costs and quota before applying. The default resource names still
+require one active deployment per account/region.
+, ('ecr_repository_name = "' + $prefix + '-app"')
+    $vars = $vars -replace '(?s)availability_zones\s*=\s*\[.*?\]', ('availability_zones = ' + (ConvertTo-Json -InputObject $zones -Compress))
+    $vars | Set-Content "$dev/terraform.tfvars" -Encoding utf8
+    Push-Location $dev
+    try {
+        terraform init
+        Check
+        terraform validate
+        Check
+        terraform plan -out=deployment.tfplan
+        Check
+    } finally { Pop-Location }
+}
+```
+
+Keep the bootstrap state, deployment variables and generated backend securely
+backed up. Never commit them. If any step fails, inspect the existing files and
+state before resuming; do not rerun the fresh bootstrap blindly. Review the
+plan, costs and quota before applying. The default resource names still
+require one active deployment per account/region.
+
+### Deployment-specific targets
+
+The fresh setup generates unique IAM prefixes, VPC, EKS and ECR names. Set Jenkins build parameters to the Terraform outputs, and export EKS_CLUSTER to the actual cluster name before running administrative Bash scripts. Use the correct deployment checkout and state for every operation. Concurrent deployment capacity is not guaranteed; the conservative EC2 preflight still requires no active instances.
