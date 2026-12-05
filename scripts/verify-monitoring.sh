@@ -2,6 +2,11 @@
 
 set -euo pipefail
 
+# Validate cluster identity before any live Kubernetes operation.
+MONITORING_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bash "$MONITORING_SCRIPT_DIR/verify-eks-context.sh"
+
+
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 source "$PROJECT_DIR/monitoring/helm/versions.env"
@@ -61,35 +66,52 @@ kubectl get prometheusrule \
     -n "$MONITORING_NAMESPACE"
 
 find_service() {
-    local pattern="$1"
-    local result
+    local suffix="$1"
+    local service_name
+    local expected_port
 
-    result="$(
-        kubectl get svc \
-            -n "$MONITORING_NAMESPACE" \
-            -l "app.kubernetes.io/instance=$MONITORING_RELEASE" \
-            -o json |
+    case "$suffix" in
+        -prometheus)
+            service_name="monitoring-kube-prometheus-prometheus"
+            expected_port=9090
+            ;;
+        -grafana)
+            service_name="monitoring-grafana"
+            expected_port=80
+            ;;
+        -alertmanager)
+            service_name="monitoring-kube-prometheus-alertmanager"
+            expected_port=9093
+            ;;
+        *)
+            echo "Unsupported service: $suffix" >&2
+            return 1
+            ;;
+    esac
+
+    kubectl --request-timeout=15s get service \
+        "$service_name" \
+        -n "$MONITORING_NAMESPACE" \
+        -o json |
         python3 -c '
 import json
 import sys
 
-pattern = sys.argv[1]
-services = json.load(sys.stdin)["items"]
+service = json.load(sys.stdin)
+spec = service["spec"]
+port = int(sys.argv[1])
 
-matches = [
-    item["metadata"]["name"]
-    for item in services
-    if item["metadata"]["name"].endswith(pattern)
-]
+if spec.get("type", "ClusterIP") != "ClusterIP":
+    sys.exit("Expected ClusterIP service")
 
-if len(matches) != 1:
-    sys.exit("Expected exactly one service: " + pattern)
+if spec.get("externalIPs"):
+    sys.exit("Unexpected external IPs")
 
-print(matches[0])
-' "$pattern"
-    )"
+if port not in [p["port"] for p in spec["ports"]]:
+    sys.exit("Unexpected service port")
 
-    echo "$result"
+print(service["metadata"]["name"])
+' "$expected_port"
 }
 
 PROM_SERVICE="$(find_service "-prometheus")"

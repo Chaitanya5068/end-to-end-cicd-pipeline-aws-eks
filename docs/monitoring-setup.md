@@ -307,3 +307,66 @@ single-replica monitoring components and temporary storage.
 Production environments require additional capacity
 planning, persistent storage, high availability,
 notification routing and access controls.
+
+## Phase 14A.7 Pre-deployment Hardening
+
+### Secure EKS Connectivity
+
+All monitoring lifecycle scripts invoke
+scripts/verify-eks-context.sh before live Kubernetes operations.
+
+The guard checks cluster status, private-only connectivity,
+certificate authority identity, endpoint identity,
+TLS server hostname and API reachability.
+
+Direct private connectivity and the SSM tunnel
+on local port 16443 are supported.
+
+### Helm Installation Reliability
+
+The kube-prometheus-stack chart is pinned to 94.4.1.
+
+The same downloaded chart archive is used for
+Helm linting and installation.
+
+### Monitoring Service Discovery
+
+| Service | Port |
+|---|---|
+| monitoring-grafana | 80 |
+| monitoring-kube-prometheus-prometheus | 9090 |
+| monitoring-kube-prometheus-alertmanager | 9093 |
+
+Verification checks exact service names, ClusterIP
+service types and expected ports.
+
+### Offline Validation
+
+- 12 Grafana dashboard panels.
+- 16 PromQL expressions.
+- 10 custom alert rules.
+- Dashboard ConfigMap consistency.
+- ServiceMonitor selector and port validation.
+- Helm lint and template validation.
+- Prometheus rule syntax validation.
+- Private monitoring service configuration.
+
+### Cleanup Safety
+
+Monitoring removal requires explicit --confirm approval.
+
+The EKS context guard runs before resource deletion.
+
+The namespace and shared CRDs are retained.
+
+### Runtime Limitations
+
+Prometheus uses ephemeral storage with 24-hour
+retention and a 1GB retention size.
+
+Worker-node scheduling capacity, EKS connectivity,
+scrape health and alert evaluation require live testing.
+
+External Alertmanager notification delivery is not configured.
+
+Offline validation does not guarantee runtime compatibility.

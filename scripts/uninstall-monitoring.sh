@@ -2,14 +2,21 @@
 
 set -euo pipefail
 
+if [[ "${1:-}" != "--confirm" ]]; then
+    echo "Usage: uninstall-monitoring.sh --confirm"
+    exit 1
+fi
+
+# Validate cluster identity before any live Kubernetes operation.
+MONITORING_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bash "$MONITORING_SCRIPT_DIR/verify-eks-context.sh"
+
+
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 source "$PROJECT_DIR/monitoring/helm/versions.env"
 
-if [[ "${1:-}" != "--confirm" ]]; then
-    echo "Usage: bash scripts/uninstall-monitoring.sh --confirm"
-    exit 1
-fi
+
 
 echo "===== MONITORING CLEANUP ====="
 
