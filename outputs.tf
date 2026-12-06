@@ -241,10 +241,14 @@ output "regional_vcpu_quota" {
   value = data.aws_servicequotas_service_quota.ec2.value
 }
 
-output "fluent_bit_role_arn" {
-  value = aws_iam_role.fluent_bit.arn
-}
-
-output "application_log_group" {
-  value = aws_cloudwatch_log_group.runtime["application"].name
+output "aws_console_urls" {
+  description = "AWS console entry points; administrative services remain private"
+  value = {
+    ec2             = "https://${var.aws_region}.console.aws.amazon.com/ec2/home?region=${var.aws_region}#Instances:"
+    eks             = "https://${var.aws_region}.console.aws.amazon.com/eks/home?region=${var.aws_region}#/clusters/${module.eks.cluster_name}"
+    ecr             = "https://${var.aws_region}.console.aws.amazon.com/ecr/repositories?region=${var.aws_region}"
+    s3              = "https://s3.console.aws.amazon.com/s3/buckets/${module.logging.bucket_name}?region=${var.aws_region}"
+    cloudwatch      = "https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}"
+    session_manager = "https://${var.aws_region}.console.aws.amazon.com/systems-manager/session-manager/sessions?region=${var.aws_region}"
+  }
 }

@@ -24,7 +24,7 @@ delivery lifecycle.
 | Build Tool | Maven |
 | Version Control | Git, GitHub |
 | CI/CD | Jenkins |
-| Code Quality | SonarQube, JaCoCo |
+| Code Quality | SonarQube |
 | Containerization | Docker |
 | Security Scanning | Trivy |
 | Container Registry | Amazon ECR |
@@ -161,7 +161,14 @@ The monitoring configuration has passed offline validation.
 Live AWS EKS deployment and runtime verification are pending.
 
 
-## Reusable AWS deployment (pre-deployment)
+## AWS console access
+
+After successful root deployment, `terraform output -json aws_console_urls` lists AWS console entry points and `terraform output application_url` returns the application URL. Administration uses the AWS console Session Manager browser shell; private web dashboards are not directly exposed. See [AWS console and private administration](docs/secure-browser-access.md).
+
+## Legacy deployment instructions (reference only)
+
+The following instructions describe the older `terraform/environments/dev` stack, not the automated root deployment. Do not use them to deploy the current root stack. Preserve existing backend state and backups.
+
 
 The supported region is currently us-east-1. Use a dedicated deployment checkout
 and authorized AWS credentials. Prefer temporary credentials. Terraform and AWS CLI

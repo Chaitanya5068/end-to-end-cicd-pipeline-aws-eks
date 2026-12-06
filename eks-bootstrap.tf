@@ -121,17 +121,10 @@ resource "aws_instance" "bootstrap" {
     aws_iam_role_policy_attachment.bootstrap_ssm,
     aws_vpc_security_group_egress_rule.bootstrap,
     aws_vpc_security_group_ingress_rule.bootstrap_api,
-    aws_iam_role_policy.fluent_bit,
     aws_s3_object.bootstrap_asset,
     module.eks,
     module.vpc
   ]
-}
-
-variable "fluent_bit_chart_version" {
-  description = "Explicit Fluent Bit Helm chart version; verify compatibility before live deployment"
-  type        = string
-  default     = "0.48.10"
 }
 
 output "bootstrap_instance_id" {
@@ -139,17 +132,14 @@ output "bootstrap_instance_id" {
 }
 
 locals {
-  bootstrap_files = toset(concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-logging.sh", "scripts/install-monitoring.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh"]))
+  bootstrap_files = toset(concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-monitoring.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh"]))
   bootstrap_user_data = base64gzip(templatefile("${path.module}/terraform/bootstrap-eks.sh.tftpl", {
-    region      = var.aws_region
-    cluster     = module.eks.cluster_name
-    vpc         = module.vpc.vpc_id
-    alb_role    = module.eks_addons.alb_controller_role_arn
-    fluent_role = aws_iam_role.fluent_bit.arn
-    bucket      = module.logging.bucket_name
-    log_group   = aws_cloudwatch_log_group.runtime["application"].name
-    chart       = var.fluent_bit_chart_version
-    assets      = { for p, object in aws_s3_object.bootstrap_asset : p => { key = object.key, sha256 = filesha256("${path.module}/${p}") } }
+    region   = var.aws_region
+    cluster  = module.eks.cluster_name
+    vpc      = module.vpc.vpc_id
+    alb_role = module.eks_addons.alb_controller_role_arn
+    bucket   = module.logging.bucket_name
+    assets   = { for p, object in aws_s3_object.bootstrap_asset : p => { key = object.key, sha256 = filesha256("${path.module}/${p}") } }
   }))
   bootstrap_user_data_size = length(local.bootstrap_user_data) * 3 / 4 - length(regexall("=", local.bootstrap_user_data))
 }

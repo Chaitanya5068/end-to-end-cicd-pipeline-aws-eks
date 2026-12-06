@@ -9,10 +9,6 @@ export AWS_RETRY_MODE=standard
 export DEBIAN_FRONTEND=noninteractive
 export AWS_REGION='${region}'
 export EKS_CLUSTER='${cluster}'
-export LOGS_BUCKET='${bucket}'
-export FLUENT_BIT_ROLE_ARN='${fluent_role}'
-export APPLICATION_LOG_GROUP='${log_group}'
-export FLUENT_BIT_CHART_VERSION='${chart}'
 export KUBECONFIG=/root/.kube/config
 mkdir -p /opt/eks-bootstrap /root/.kube
 chmod 700 /root/.kube
@@ -52,9 +48,6 @@ for attempt in $(seq 1 60); do
     sleep 10
 done
 bash scripts/install-eks-addons.sh '${vpc}' '${alb_role}'
-bash scripts/install-logging.sh
-kubectl rollout status daemonset/fluent-bit -n logging --timeout=300s
-kubectl auth can-i list events --all-namespaces --as=system:serviceaccount:logging:fluent-bit
 touch /var/log/eks-bootstrap-success
 bash scripts/install-monitoring.sh
 bash scripts/verify-monitoring.sh --infrastructure-only
