@@ -29,6 +29,12 @@ locals {
   user_data = replace(
     templatefile("${path.module}/user-data.sh.tftpl", {
       scripts = local.installation_scripts
+      deployment_config = base64encode(jsonencode({
+        aws_region = var.aws_region
+        eks_cluster_name = var.eks_cluster_name
+        ecr_repository_name = var.ecr_repository_name
+        application_namespace = var.application_namespace
+      }))
     }),
     "\r\n",
     "\n"
