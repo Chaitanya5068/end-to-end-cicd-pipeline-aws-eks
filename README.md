@@ -33,7 +33,7 @@ delivery lifecycle.
 | Monitoring | Prometheus, Grafana |
 | Automation | Bash Shell Scripting |
 
-## Planned CI/CD Workflow
+## CI/CD Workflow
 
 Developer
 -> GitHub
@@ -98,21 +98,7 @@ http://localhost:8080
 
 ## Project Status
 
-Under active development.
-
-Completed:
-- Local development environment
-- Automated installation scripts prepared
-- Java Spring Boot application
-- Local API and health endpoint validation
-
-Planned:
-- Terraform infrastructure provisioning
-- Jenkins CI/CD configuration
-- Amazon ECR and EKS integration
-- Kubernetes deployment
-- Prometheus and Grafana monitoring
-- Deployment rollback and infrastructure cleanup
+The root Terraform configuration orchestrates infrastructure, Jenkins and SonarQube setup, EKS add-ons, monitoring, initial build and application readiness. The validation workflow checks Terraform, scripts, bootstrap size, monitoring chart and Java 21 tests. Live provisioning, runtime service verification and safe full destruction remain pending. Do not apply this integration branch until the destruction safeguards are ready. The legacy development stack and state bootstrap are retained for recovery/reference.
 
 ## Application and Infrastructure Observability
 

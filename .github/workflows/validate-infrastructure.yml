@@ -24,6 +24,16 @@ jobs:
             terraform -chdir="$directory" init -backend=false -input=false
             terraform -chdir="$directory" validate
           done
+      - name: Check removed component references
+        run: |
+          set -euo pipefail
+          if git grep -inE 'jacoco|fluent[-_ ]?bit|install-logging\.sh|fluent_role|application_log_group' -- . ':!.github/workflows/validate-infrastructure.yml'; then
+            echo "Removed component reference found"
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
+          fi
       - name: Validate shell scripts
         run: |
           set -euo pipefail
