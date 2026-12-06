@@ -25,11 +25,11 @@ data "aws_ec2_instance_type_offerings" "zones" {
 }
 
 locals {
-  availability_zones  = slice(sort(data.aws_availability_zones.available.names), 0, min(2, length(data.aws_availability_zones.available.names)))
-  candidates          = distinct(concat(var.jenkins_candidates, var.worker_candidates))
+  availability_zones = slice(sort(data.aws_availability_zones.available.names), 0, min(2, length(data.aws_availability_zones.available.names)))
+  candidates         = distinct(concat(var.jenkins_candidates, var.worker_candidates))
   eligible_candidates = [
     for name in local.candidates : name
-    if (!var.require_free_tier_eligible || contains(data.aws_ec2_instance_types.eligible.instance_types, name)) &&
+    if(!var.require_free_tier_eligible || contains(data.aws_ec2_instance_types.eligible.instance_types, name)) &&
     alltrue([for zone in data.aws_ec2_instance_type_offerings.zones : contains(zone.instance_types, name)])
   ]
 }
