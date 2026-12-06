@@ -3,6 +3,8 @@ resource "aws_flow_log" "vpc" {
   traffic_type         = "ALL"
   log_destination_type = "s3"
   log_destination      = "${module.logging.bucket_arn}/infrastructure/vpc"
+
+  depends_on = [module.logging]
 }
 
 resource "aws_cloudwatch_log_group" "runtime" {
