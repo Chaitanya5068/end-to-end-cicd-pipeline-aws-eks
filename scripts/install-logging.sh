@@ -11,6 +11,9 @@ serviceAccount:
   name: fluent-bit
   annotations:
     eks.amazonaws.com/role-arn: "$FLUENT_BIT_ROLE_ARN"
+rbac:
+  create: true
+  eventsAccess: true
 resources:
   requests:
     cpu: 50m
@@ -26,6 +29,11 @@ config:
         multiline.parser docker, cri
         Mem_Buf_Limit 10MB
         Skip_Long_Lines On
+    [INPUT]
+        Name kubernetes_events
+        Tag app.events
+        Kube_URL https://kubernetes.default.svc
+        Interval_Sec 30
   filters: ""
   outputs: |
     [OUTPUT]
