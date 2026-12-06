@@ -35,6 +35,11 @@ module "jenkins" {
 
   name_prefix = var.name_prefix
 
+  aws_region            = var.aws_region
+  eks_cluster_name      = var.eks_cluster_name
+  ecr_repository_name   = var.ecr_repository_name
+  application_namespace = var.application_namespace
+
   vpc_id    = module.vpc.vpc_id
   subnet_id = module.vpc.public_subnet_ids[0]
 
