@@ -87,8 +87,12 @@ resource "aws_instance" "jenkins" {
     }
   }
 
-  credit_specification {
-    cpu_credits = "standard"
+  dynamic "credit_specification" {
+    for_each = can(regex("^t[0-9]", var.instance_type)) ? [1] : []
+
+    content {
+      cpu_credits = "standard"
+    }
   }
 
   lifecycle {
