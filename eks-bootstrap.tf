@@ -36,6 +36,10 @@ resource "aws_iam_role_policy" "bootstrap" {
       Resource = module.eks.cluster_arn
       }, {
       Effect   = "Allow"
+      Action   = ["s3:GetObject"]
+      Resource = "${module.logging.bucket_arn}/bootstrap/*"
+      }, {
+      Effect   = "Allow"
       Action   = ["ssm:PutParameter"]
       Resource = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name_prefix}/application-url"
     }]
@@ -118,6 +122,7 @@ resource "aws_instance" "bootstrap" {
     aws_vpc_security_group_egress_rule.bootstrap,
     aws_vpc_security_group_ingress_rule.bootstrap_api,
     aws_iam_role_policy.fluent_bit,
+    aws_s3_object.bootstrap_asset,
     module.eks,
     module.vpc
   ]
@@ -134,6 +139,7 @@ output "bootstrap_instance_id" {
 }
 
 locals {
+  bootstrap_files = { for p in concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/awscli.sh", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-logging.sh", "scripts/install-monitoring.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh"]) : p => filebase64("${path.module}/${p}") }
   bootstrap_user_data = base64gzip(templatefile("${path.module}/terraform/bootstrap-eks.sh.tftpl", {
     region      = var.aws_region
     cluster     = module.eks.cluster_name
@@ -143,11 +149,20 @@ locals {
     bucket      = module.logging.bucket_name
     log_group   = aws_cloudwatch_log_group.runtime["application"].name
     chart       = var.fluent_bit_chart_version
-    files       = { for p in concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/awscli.sh", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-logging.sh", "scripts/install-monitoring.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh"]) : p => filebase64("${path.module}/${p}") }
+    assets      = { for p, object in aws_s3_object.bootstrap_asset : p => { key = object.key, sha256 = filesha256("${path.module}/${p}") } }
   }))
   bootstrap_user_data_size = length(local.bootstrap_user_data) * 3 / 4 - length(regexall("=", local.bootstrap_user_data))
 }
 
 output "bootstrap_user_data_size" {
   value = local.bootstrap_user_data_size
+}
+
+resource "aws_s3_object" "bootstrap_asset" {
+  for_each               = local.bootstrap_files
+  bucket                 = module.logging.bucket_name
+  key                    = "bootstrap/${filesha256("${path.module}/${each.key}")}/${each.key}"
+  source                 = "${path.module}/${each.key}"
+  source_hash            = filesha256("${path.module}/${each.key}")
+  server_side_encryption = "AES256"
 }
