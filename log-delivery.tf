@@ -1,0 +1,90 @@
+resource "aws_iam_role" "firehose_logs" {
+  name = "${local.name_prefix}-firehose-logs"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "firehose.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "firehose_logs" {
+  role = aws_iam_role.firehose_logs.name
+  name = "archive-cloudwatch"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketMultipartUploads"]
+        Resource = module.logging.bucket_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject", "s3:AbortMultipartUpload"]
+        Resource = "${module.logging.bucket_arn}/cloudwatch/*"
+      }
+    ]
+  })
+}
+
+resource "aws_kinesis_firehose_delivery_stream" "logs" {
+  name        = "${local.name_prefix}-logs"
+  destination = "extended_s3"
+
+  extended_s3_configuration {
+    role_arn            = aws_iam_role.firehose_logs.arn
+    bucket_arn          = module.logging.bucket_arn
+    prefix              = "cloudwatch/!{timestamp:yyyy/MM/dd}/"
+    error_output_prefix = "cloudwatch/errors/!{firehose:error-output-type}/"
+    buffering_size      = 5
+    buffering_interval  = 60
+    compression_format  = "UNCOMPRESSED"
+  }
+
+  depends_on = [aws_iam_role_policy.firehose_logs, module.logging]
+}
+
+resource "aws_iam_role" "cloudwatch_delivery" {
+  name = "${local.name_prefix}-cloudwatch-delivery"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "logs.amazonaws.com" }
+      Condition = {
+        ArnLike = {
+          "aws:SourceArn" = "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:*"
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "cloudwatch_delivery" {
+  role = aws_iam_role.cloudwatch_delivery.name
+  name = "send-to-firehose"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["firehose:PutRecord", "firehose:PutRecordBatch"]
+      Resource = aws_kinesis_firehose_delivery_stream.logs.arn
+    }]
+  })
+}
+
+resource "aws_cloudwatch_log_subscription_filter" "archive" {
+  for_each = toset(["ec2", "eks"])
+
+  name            = "central-archive"
+  log_group_name  = each.key == "ec2" ? aws_cloudwatch_log_group.runtime["ec2"].name : "/aws/eks/${module.eks.cluster_name}/cluster"
+  filter_pattern  = ""
+  destination_arn = aws_kinesis_firehose_delivery_stream.logs.arn
+  role_arn        = aws_iam_role.cloudwatch_delivery.arn
+
+  depends_on = [aws_iam_role_policy.cloudwatch_delivery, module.eks]
+}
