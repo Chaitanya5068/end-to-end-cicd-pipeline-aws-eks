@@ -96,8 +96,10 @@ if (job == null) {
     job = j.createProject(WorkflowJob, 'devops-platform')
     def scm = new GitSCM('https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks.git')
     scm.branches = [new hudson.plugins.git.BranchSpec('*/feature/fully-automated-devops-platform')]
-    job.definition = new CpsScmFlowDefinition(scm, 'Jenkinsfile')
-    job.disabled = true
+    def definition = new CpsScmFlowDefinition(scm, 'Jenkinsfile')
+    definition.setLightweight(true)
+    job.definition = definition
+    job.setDisabled(true)
     job.save()
 }
 GROOVY
