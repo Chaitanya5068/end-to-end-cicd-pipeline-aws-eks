@@ -13,6 +13,8 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.17.2
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive terraform
       - name: Validate Terraform
         run: |
           set -euo pipefail
@@ -27,7 +29,7 @@ jobs:
       - name: Check tracked credentials and account IDs
         run: |
           set -euo pipefail
-          if git grep -IlE '(AKIA|ASIA)[A-Z0-9]{16}|arn:aws:iam::[0-9]{12}:|devops-terraform-state-[0-9]{12}' -- terraform scripts Jenkinsfile README.md; then
+          if git grep -IlE '(AKIA|ASIA)[A-Z0-9]{16}|arn:aws:iam::[0-9]{12}:|devops-terraform-state-[0-9]{12}' --; then
             echo "Potential hardcoded AWS identity or credential found"
             exit 1
           else
