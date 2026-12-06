@@ -166,6 +166,7 @@ start_forward "$GRAFANA_SERVICE" "$GRAFANA_PORT" 80 "/api/health"
 
 start_forward "$ALERT_SERVICE" "$ALERT_PORT" 9093 "/-/ready"
 
+if [[ "${1:-}" != "--infrastructure-only" ]]; then
 echo "===== PROMETHEUS APPLICATION TARGETS ====="
 
 for attempt in $(seq 1 30); do
@@ -217,6 +218,10 @@ PY
 
     sleep 10
 done
+
+else
+    echo "Application scrape verification deferred until first deployment."
+fi
 
 echo "===== VERIFY PROMETHEUS ALERT RULES ====="
 
@@ -291,4 +296,7 @@ print("[PASS] Grafana database")
 print("Grafana version:", data.get("version"))
 PY
 
+kubectl -n "$MONITORING_NAMESPACE" get daemonset -l app.kubernetes.io/name=prometheus-node-exporter -o name | grep -q daemonset/
+kubectl -n "$MONITORING_NAMESPACE" rollout status daemonset -l app.kubernetes.io/name=prometheus-node-exporter --timeout=300s
+kubectl -n "$MONITORING_NAMESPACE" rollout status deployment -l app.kubernetes.io/name=kube-state-metrics --timeout=300s
 echo "===== MONITORING VERIFICATION COMPLETE ====="
