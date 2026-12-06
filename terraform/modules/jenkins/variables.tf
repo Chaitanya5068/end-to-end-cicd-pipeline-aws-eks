@@ -35,3 +35,23 @@ variable "scripts_directory" {
   description = "Directory containing installation scripts"
   type        = string
 }
+
+variable "aws_region" {
+  type        = string
+  description = "AWS deployment region"
+}
+
+variable "eks_cluster_name" {
+  type        = string
+  description = "Target EKS cluster"
+}
+
+variable "ecr_repository_name" {
+  type        = string
+  description = "Target ECR repository"
+}
+
+variable "application_namespace" {
+  type        = string
+  description = "Target Kubernetes namespace"
+}
