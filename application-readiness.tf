@@ -15,6 +15,16 @@ resource "aws_ssm_association" "initial_build" {
   depends_on                       = [aws_ssm_association.monitoring_ready]
 }
 
+resource "aws_ssm_parameter" "application_url" {
+  name  = "/${local.name_prefix}/application-url"
+  type  = "String"
+  value = "PENDING"
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 resource "aws_ssm_association" "application_ready" {
   name = "AWS-RunShellScript"
 
@@ -29,7 +39,7 @@ resource "aws_ssm_association" "application_ready" {
   }
 
   wait_for_success_timeout_seconds = 2100
-  depends_on                       = [aws_ssm_association.initial_build]
+  depends_on                       = [aws_ssm_association.initial_build, aws_ssm_parameter.application_url]
 }
 
 output "application_readiness_association_id" {
