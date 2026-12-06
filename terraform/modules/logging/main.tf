@@ -52,6 +52,19 @@ data "aws_caller_identity" "current" {}
 
 data "aws_iam_policy_document" "logs" {
   statement {
+    sid     = "AllowALBAccessLogs"
+    actions = ["s3:PutObject"]
+    resources = [
+      "${aws_s3_bucket.logs.arn}/infrastructure/alb/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
+    ]
+
+    principals {
+      type        = "Service"
+      identifiers = ["logdelivery.elasticloadbalancing.amazonaws.com"]
+    }
+  }
+
+  statement {
     sid     = "AllowFlowLogDelivery"
     actions = ["s3:PutObject"]
     resources = [
