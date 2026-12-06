@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 exec > >(tee -a /var/log/eks-bootstrap.log) 2>&1
+umask 077
 export DEBIAN_FRONTEND=noninteractive
 export AWS_REGION='${region}'
 export EKS_CLUSTER='${cluster}'
@@ -18,6 +19,11 @@ base64 -d > '${path}' <<'FILE_EOF'
 ${content}
 FILE_EOF
 %{ endfor ~}
+if systemctl cat amazon-ssm-agent.service >/dev/null 2>&1; then
+    systemctl enable --now amazon-ssm-agent
+else
+    snap start --enable amazon-ssm-agent
+fi
 apt-get update
 apt-get install -y curl unzip ca-certificates
 for script in awscli kubectl helm; do
@@ -33,4 +39,5 @@ done
 bash scripts/install-eks-addons.sh '${vpc}' '${alb_role}'
 bash scripts/install-logging.sh
 kubectl rollout status daemonset/fluent-bit -n logging --timeout=300s
-touch /var/log/eks-bootstrap-success
+kubectl auth can-i list events --all-namespaces --as=system:serviceaccount:logging:fluent-bit
+ touch /var/log/eks-bootstrap-success
