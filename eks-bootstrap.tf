@@ -34,6 +34,10 @@ resource "aws_iam_role_policy" "bootstrap" {
       Effect   = "Allow"
       Action   = ["eks:DescribeCluster"]
       Resource = module.eks.cluster_arn
+      }, {
+      Effect   = "Allow"
+      Action   = ["ssm:PutParameter"]
+      Resource = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name_prefix}/application-url"
     }]
   })
 }
@@ -142,4 +146,8 @@ locals {
     files       = { for p in concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/awscli.sh", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-logging.sh", "scripts/install-monitoring.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh"]) : p => filebase64("${path.module}/${p}") }
   }))
   bootstrap_user_data_size = length(local.bootstrap_user_data) * 3 / 4 - length(regexall("=", local.bootstrap_user_data))
+}
+
+output "bootstrap_user_data_size" {
+  value = local.bootstrap_user_data_size
 }
