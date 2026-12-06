@@ -24,7 +24,7 @@ $planHash = (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash
 $raw = terraform show -json $resolved
 if ($LASTEXITCODE -ne 0) { throw 'Cannot read saved Terraform plan.' }
 $plan = ($raw -join "`n") | ConvertFrom-Json
-if ($plan.errored -eq $true -or $plan.applyable -eq $false -or $plan.complete -eq $false) {
+if ($plan.errored -ne $false -or $plan.applyable -ne $true -or $plan.complete -ne $true) {
     throw 'Saved plan is incomplete, errored or not applicable.'
 }
 $prior = $plan.prior_state.values.outputs
@@ -70,19 +70,43 @@ if ($archive[0].values.force_destroy -isnot [bool] -or
     $archive[0].values.force_destroy -ne $DeleteArchive.IsPresent) {
     throw 'Archive force_destroy in prior state must match explicit approval.'
 }
-$changes = @($plan.resource_changes | Where-Object { $_.mode -eq 'managed' })
-$deletions = @($changes | Where-Object { $_.change.actions -contains 'delete' })
-$unexpected = @($changes | Where-Object {
-    @($_.change.actions | Where-Object { $_ -notin @('no-op', 'delete') }).Count -gt 0
-})
-if ($deletions.Count -eq 0 -or $unexpected.Count -gt 0) {
-    throw 'Expected a destroy-only plan; creation, replacement and update are refused.'
+# Independently read the current state, not just the plan's prior state.
+# A targeted plan can omit resources from its view of the deployment.
+$rawState = terraform show -json
+if ($LASTEXITCODE -ne 0) { throw 'Cannot read current Terraform state.' }
+$state = ($rawState -join "`n") | ConvertFrom-Json
+$liveResources = @(Get-ManagedResources $state.values.root_module)
+if ($liveResources.Count -eq 0) { throw 'Current Terraform state has no managed resources.' }
+
+$expected = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($resource in $liveResources) {
+    if ([string]::IsNullOrWhiteSpace($resource.address) -or -not $expected.Add([string]$resource.address)) {
+        throw 'Invalid or duplicate managed resource in current state.'
+    }
 }
-$expected = @($managed.address | Sort-Object -Unique)
-$actual = @($deletions.address | Sort-Object -Unique)
-if ($expected.Count -ne $actual.Count -or
-    @(Compare-Object -ReferenceObject $expected -DifferenceObject $actual).Count -gt 0) {
-    throw 'Partial or targeted destruction plan refused.'
+$priorAddresses = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($resource in $managed) {
+    if ([string]::IsNullOrWhiteSpace($resource.address) -or -not $priorAddresses.Add([string]$resource.address)) {
+        throw 'Invalid or duplicate resource in plan prior state.'
+    }
+}
+if (-not $expected.SetEquals($priorAddresses)) {
+    throw 'Partial or targeted destruction plan refused: prior state does not match current state.'
+}
+
+$deleted = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($change in $plan.resource_changes) {
+    if ($change.mode -ne 'managed') { continue }
+    $actions = @($change.change.actions)
+    if ($actions.Count -ne 1 -or $actions[0] -cne 'delete') {
+        throw 'Expected a destroy-only plan; creation, replacement, update and retained resources are refused.'
+    }
+    if ([string]::IsNullOrWhiteSpace($change.address) -or -not $deleted.Add([string]$change.address)) {
+        throw 'Invalid or duplicate destruction address.'
+    }
+}
+if (-not $expected.SetEquals($deleted)) {
+    throw 'Partial or targeted destruction plan refused: deletion addresses do not match current state.'
 }
 Write-Host "Review the exact SSM preparation association in the AWS console: $prepared"
 Write-Host 'Verify current Success, no resumed builds, and no remaining load balancers or volumes.'

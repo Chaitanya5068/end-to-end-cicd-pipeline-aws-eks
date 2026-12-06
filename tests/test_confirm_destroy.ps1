@@ -20,7 +20,13 @@ function global:terraform {
     $global:LASTEXITCODE = 0
     switch ($args[0]) {
         'output' { $global:DevOpsFixture.current | ConvertTo-Json -Depth 30 -Compress }
-        'show' { $global:DevOpsFixture.plan | ConvertTo-Json -Depth 30 -Compress }
+        'show' {
+            if ($args.Count -eq 2 -and $args[1] -eq '-json') {
+                $global:DevOpsFixture.state | ConvertTo-Json -Depth 30 -Compress
+            } elseif ($args.Count -eq 3 -and $args[1] -eq '-json') {
+                $global:DevOpsFixture.plan | ConvertTo-Json -Depth 30 -Compress
+            } else { throw 'Unexpected show arguments' }
+        }
         'apply' { Set-Content -LiteralPath (Join-Path $global:DevOpsTestRoot 'applied') -Value 'mock only' }
         default { throw "Unexpected Terraform mock command: $($args[0])" }
     }
@@ -54,7 +60,7 @@ function New-Fixture {
         expected_account_id = @{value=$account}
         logs_bucket_name = @{value='fixture-project-logs'}
     }
-    @{
+    $fixture = @{
         current = $current
         tamper = $false
         plan = @{
@@ -70,6 +76,9 @@ function New-Fixture {
             )
         }
     }
+    # Separate deep copy: changing the plan cannot mutate the current-state fixture.
+    $fixture.state = @{values=($fixture.plan.prior_state.values | ConvertTo-Json -Depth 30 | ConvertFrom-Json)}
+    return $fixture
 }
 
 function Invoke-Fixture {
@@ -98,6 +107,13 @@ try {
     $fixture = New-Fixture
     $fixture.plan.resource_changes = @($fixture.plan.resource_changes[0])
     Invoke-Fixture 'targeted plan' $fixture 'Partial or targeted'
+    $fixture = New-Fixture
+    $fixture.plan.complete = $false
+    Invoke-Fixture 'incomplete plan' $fixture 'Saved plan is incomplete'
+    $fixture = New-Fixture
+    $fixture.plan.prior_state.values.root_module.resources = @()
+    $fixture.plan.resource_changes = @($fixture.plan.resource_changes[1])
+    Invoke-Fixture 'targeted prior state' $fixture 'Partial or targeted'
     $fixture = New-Fixture
     $fixture.plan.variables.expected_account_id.value = '1' * 12
     Invoke-Fixture 'wrong account' $fixture 'Account mismatch'
