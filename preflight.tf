@@ -61,7 +61,7 @@ locals {
 
   required_vcpus = try(
     data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
-    2 * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0
+    3 * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0
   )
 }
 
