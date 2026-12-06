@@ -13,7 +13,8 @@ locals {
     "sonarqube.sh",
     "trivy.sh",
     "verify.sh",
-    "install-ec2-logging.sh"
+    "install-ec2-logging.sh",
+    "configure-jenkins.sh"
   ]
 
   installation_scripts = {
