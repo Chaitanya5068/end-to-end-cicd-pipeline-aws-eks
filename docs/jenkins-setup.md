@@ -9,8 +9,8 @@ AWS Region: us-east-1 (N. Virginia)
 ## Infrastructure
 
 - Ubuntu 24.04 EC2 instance
-- Jenkins server: devops-jenkins-server
-- Instance type: t3.xlarge
+- Jenkins server: deployment-specific name from Terraform
+- Instance type: t3.large (2 vCPUs, 8 GiB RAM)
 - Encrypted 50 GB gp3 root volume
 - Private Amazon EKS cluster
 - Amazon ECR container repository
@@ -67,6 +67,9 @@ from the EC2 terminal:
 
 Complete the initial Jenkins setup and create an
 administrator account.
+
+Configure the built-in node with one executor in Manage Jenkins > Nodes.
+The pipeline targets the built-in node and shares this instance with SonarQube.
 
 ## Required Jenkins Plugins
 
@@ -176,6 +179,19 @@ Before running the deployment pipeline:
 - Verify Jenkins namespace-level deployment permissions.
 
 Jenkins must not require cluster-admin privileges.
+
+## Automatic Deployment Targets
+
+Terraform writes the non-secret deployment configuration to
+`/etc/devops/deployment.json` during EC2 bootstrap. It contains
+`aws_region`, `eks_cluster_name`, `ecr_repository_name` and
+`application_namespace`. The Jenkinsfile reads and validates these values
+on the built-in node. Do not create manual build parameters for these targets.
+
+Verify the file exists using `sudo test -r /etc/devops/deployment.json`.
+The EC2 IAM role supplies AWS authentication; do not copy administrator keys
+onto this server. The root-owned configuration is not a security boundary
+against users with Docker access.
 
 ## Jenkins Pipeline Job
 
