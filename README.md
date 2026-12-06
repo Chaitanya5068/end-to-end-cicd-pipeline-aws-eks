@@ -1,189 +1,100 @@
 # End-to-End CI/CD Pipeline on AWS EKS
 
-## Project Overview
+A portfolio DevOps platform that automates AWS infrastructure provisioning, Java application delivery, security checks, Kubernetes deployment, monitoring and controlled cleanup.
 
-An end-to-end DevOps project designed to automate
-infrastructure provisioning, application building,
-testing, code quality analysis, containerization,
-security scanning, Kubernetes deployment and monitoring
-on AWS.
+**Status:** Implementation and offline CI validation complete through Phase 11. Phase 12 (live AWS deployment and destruction) is on hold. The operational guides are prepared for the future authorized integration test, not evidence of a successful deployment.
 
-The project uses a lightweight Java Spring Boot
-application to demonstrate the complete software
-delivery lifecycle.
+## Architecture
 
-## Technology Stack
+Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap instance, EKS managed worker group, ECR repository, IAM roles and centralized log archive. Jenkins builds and tests the Spring Boot application, checks code quality and container security, then deploys to private EKS workers behind a public application ALB.
 
-| Category | Technologies |
-|----------|--------------|
-| Cloud | AWS |
-| Region | us-east-1 (N. Virginia) |
-| Infrastructure as Code | Terraform |
-| Programming | Java 21 |
-| Framework | Spring Boot |
-| Build Tool | Maven |
-| Version Control | Git, GitHub |
-| CI/CD | Jenkins |
-| Code Quality | SonarQube |
-| Containerization | Docker |
-| Security Scanning | Trivy |
-| Container Registry | Amazon ECR |
-| Orchestration | Amazon EKS |
-| Load Balancing | AWS ALB |
-| Monitoring | Prometheus, Grafana |
-| Automation | Bash Shell Scripting |
+- [Architecture and dependency flow](docs/architecture.md)
+- [Deployment runbook](docs/deployment.md) — read before any authorized AWS deployment
+- [Troubleshooting](docs/troubleshooting.md)
+- [Validation and acceptance checklist](docs/validation.md)
+- [Safe destruction](docs/safe-destruction.md)
 
-## CI/CD Workflow
+## Technology stack
 
-Developer
--> GitHub
--> Jenkins
--> Maven Build and Test
--> SonarQube Quality Gate
--> Docker Build
--> Trivy Security Scan
--> Amazon ECR
--> Amazon EKS
--> AWS Application Load Balancer
--> Prometheus and Grafana
+| Area | Technologies |
+|---|---|
+| Infrastructure | Terraform, AWS VPC, EC2, IAM, EKS, ECR, ALB, SSM |
+| Application | Java 21, Spring Boot 3.5.8, Maven, JUnit |
+| Delivery | Git, GitHub, Jenkins, SonarQube, Docker, Trivy |
+| Orchestration | Kubernetes, Helm, Kustomize, Metrics Server |
+| Monitoring | Prometheus, Grafana, Alertmanager, Micrometer |
+| Logging | CloudWatch Logs, CloudWatch Agent, Firehose, S3, VPC Flow Logs |
+| Automation | Bash, Python, PowerShell, GitHub Actions |
 
-## Application Endpoints
+## CI/CD workflow
 
-| Endpoint | Description |
-|----------|-------------|
-| / | Application dashboard |
-| /api/info | Application information |
-| /api/health | Application health |
-| /api/version | Application version |
-| /actuator/health | Spring Boot health |
-| /actuator/health/liveness | Kubernetes liveness |
-| /actuator/health/readiness | Kubernetes readiness |
-| /actuator/prometheus | Prometheus metrics |
-
-## Local Application Setup
-
-Prerequisites:
-
-- Java 21
-- Apache Maven
-- Git
-
-Build the application:
-
-```bash
-cd application
-mvn clean verify
+```mermaid
+flowchart LR
+    Git[GitHub] --> Jenkins[Jenkins]
+    Jenkins --> Maven[Maven and JUnit]
+    Maven --> Sonar[SonarQube gate]
+    Sonar --> Docker[Docker build]
+    Docker --> Trivy[Trivy scan]
+    Trivy --> ECR[Amazon ECR]
+    ECR --> EKS[Private EKS]
+    EKS --> ALB[Public application ALB]
+    EKS --> Monitor[Prometheus and Grafana]
 ```
 
-Run the application:
+## Application endpoints
 
-```bash
-java -jar target/devops-java-app.jar
-```
-
-Access the application:
-
-http://localhost:8080
-
-## Security Design
-
-- IAM role-based AWS authentication
-- No hardcoded AWS credentials
-- Private Kubernetes worker nodes
-- Non-root application containers
-- Container vulnerability scanning
-- SonarQube quality gates
-- Terraform remote state management
-- Kubernetes health probes
-
-## Project Status
-
-The root Terraform configuration orchestrates infrastructure, Jenkins and SonarQube setup, EKS add-ons, monitoring, initial build and application readiness. The validation workflow checks Terraform, scripts, bootstrap size, monitoring chart and Java 21 tests. Live provisioning, runtime service verification and safe full destruction remain pending. Do not apply this integration branch until the destruction safeguards are ready. The legacy development stack and state bootstrap are retained for recovery/reference.
-
-## Application and Infrastructure Observability
-
-The project includes a Kubernetes-native monitoring
-configuration using Prometheus, Grafana and Alertmanager.
-
-### Monitoring Features
-
-- Helm-based monitoring installation.
-- Spring Boot Actuator and Micrometer integration.
-- Automated application discovery using ServiceMonitor.
-- Custom Grafana dashboard with 12 visualization panels.
-- 10 application and infrastructure alerting rules.
-- HTTP throughput, latency and error-rate monitoring.
-- JVM heap and thread monitoring.
-- Kubernetes CPU, memory and replica monitoring.
-- Private ClusterIP monitoring services.
-- Automated monitoring installation and verification.
-- Controlled monitoring cleanup.
-
-### Monitoring Validation
-
-| Validation | Result |
+| Endpoint | Access |
 |---|---|
-| Helm chart lint | Passed |
-| Rendered Kubernetes resources | 119 |
-| Custom alert rules | 10 validated |
-| Grafana dashboard panels | 12 |
-| Dashboard PromQL expressions | 16 validated |
-| Public monitoring services | 0 |
+| / | Public application dashboard |
+| /api/info | Public application information |
+| /api/health | Public application health |
+| /api/version | Public deployed version |
+| /actuator/health | Internal health |
+| /actuator/health/liveness | Internal liveness probe |
+| /actuator/health/readiness | Internal readiness probe and ALB health check |
+| /actuator/prometheus | Internal metrics |
 
-### Monitoring Automation
+The public demonstration uses HTTP. Administrative services and Actuator endpoints are not publicly routed.
 
-| Script | Purpose |
-|---|---|
-| scripts/install-monitoring.sh | Install monitoring stack |
-| scripts/verify-monitoring.sh | Verify monitoring health |
-| scripts/uninstall-monitoring.sh | Remove monitoring stack |
-
-For detailed installation and access instructions,
-see [Monitoring Setup](docs/monitoring-setup.md).
-
-### Implementation Status
-
-The monitoring configuration has passed offline validation.
-Live AWS EKS deployment and runtime verification are pending.
-
-
-## Root deployment safeguards
-
-The root provider requires the intended AWS account ID through `TF_VAR_expected_account_id` or an equivalent runtime Terraform variable. Never commit account-specific values. The `repository_branch` variable selects the reviewed Jenkins SCM branch; the integration feature branch is the default. EC2 preflight conservatively counts all active regional EC2 vCPUs in addition to the full requested platform capacity, so existing deployments may fail a normal re-plan without spare capacity. Destruction preparation skips this additional capacity check. Live deployment remains on hold.
-
-## Safe destruction
-
-Use the two-stage [safe destruction guide](docs/safe-destruction.md). Never run a direct destroy against a live cluster without preparation. The state bootstrap and backups are outside this cleanup procedure.
-
-## AWS console access
-
-After successful root deployment, `terraform output -json aws_console_urls` lists AWS console entry points and `terraform output application_url` returns the application URL. Administration uses the AWS console Session Manager browser shell; private web dashboards are not directly exposed. See [AWS console and private administration](docs/secure-browser-access.md).
-
-## Repository structure
+## Repository layout
 
 | Location | Purpose |
 |---|---|
-| Root Terraform files | Automated platform provisioning and readiness |
+| Root Terraform files | Current automated stack |
 | terraform/modules/ | Reusable infrastructure modules |
-| terraform/bootstrap/ | Separate protected state bucket configuration |
-| terraform/environments/dev/ | Legacy stack retained for recovery only |
-| application/ | Java 21 service and tests |
-| kubernetes/ | Application and EKS add-on manifests |
-| monitoring/ | Helm values, dashboard ConfigMap and alert rules |
-| scripts/ | Cloud bootstrap, deployment and cleanup automation |
-| tests/ | Offline automation safety tests |
-| docs/ | Operational guides |
+| terraform/bootstrap/ | Separate protected legacy state-bucket stack |
+| terraform/environments/dev/ | Legacy recovery stack, not the current deployment path |
+| application/ | Java service and tests |
+| kubernetes/ | Workload and add-on manifests |
+| monitoring/ | Helm values, dashboard and alert manifests |
+| scripts/ | Installation, delivery, verification and cleanup |
+| tests/ | Offline automation and safety tests |
+| .github/workflows/ | CI validation |
+| docs/ | Operational documentation |
 
-## Operational guides
+## Operating the platform
 
+The current deployment workflow requires only Git, Terraform, PowerShell and a browser locally. The cloud hosts install the other tools. Optional local application development with Java 21 and Maven is separate from infrastructure deployment.
+
+The Terraform provider requires an explicitly supplied expected account ID. Credentials, account-specific variable values, Terraform state and plans must never be committed. Root state is local by default; the legacy remote backend is separate. Preserve the deployed checkout, dependency lock, variables and state securely.
+
+After an authorized successful deployment, Terraform outputs provide the application URL, instance identifiers and AWS console links. Administration uses the AWS Systems Manager browser shell, not public Jenkins or Grafana ports. Free Tier eligibility does not guarantee free operation.
+
+## Additional guides
+
+- [Security and cost review](docs/pre-deployment-security-review.md)
 - [EC2 bootstrap](docs/ec2-bootstrap.md)
-- [Jenkins automation](docs/jenkins-automation.md)
-- [EKS orchestration](docs/eks-orchestration.md)
+- [Jenkins and SonarQube](docs/jenkins-automation.md)
+- [Jenkins quality gates](docs/jenkins-setup.md)
+- [Private EKS orchestration](docs/eks-orchestration.md)
 - [EKS add-ons](docs/eks-addons-setup.md)
 - [Monitoring](docs/monitoring-setup.md)
 - [Centralized logging](docs/centralized-logging.md)
-- [Security and cost review](docs/pre-deployment-security-review.md)
-- [Safe destruction](docs/safe-destruction.md)
-- [Legacy deployment reference](docs/legacy-deployment.md) (recovery only; not the current deployment path)
+- [AWS console access](docs/secure-browser-access.md)
+- [Legacy recovery reference](docs/legacy-deployment.md)
 
-Live deployment is on hold pending review. No deployment commands are authorized by this README.
+## Validation status
+
+The last implementation commit, [254a8f7](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/commit/254a8f7bcf06e5390aeb51b741a84c06a98a3801), passed [GitHub Actions run 47688596307](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/47688596307), including the nine destruction plan guard scenarios. CI tests do not provision AWS resources. See the acceptance checklist for the remaining live evidence.
+
+No live infrastructure, runtime benchmark, production readiness or verified cost claim is made.

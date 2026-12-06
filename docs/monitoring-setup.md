@@ -140,8 +140,7 @@ The verification script checks:
 - At least two healthy application scrape targets.
 - All 10 custom alerting rules.
 
-Grafana dashboard provisioning and actual metric
-availability must also be checked through the UI.
+Grafana dashboard provisioning and actual metric availability require live evidence. Use authorized cloud-side API checks; direct private dashboard browser access is not part of the current workflow.
 
 ## Load Testing
 
@@ -184,7 +183,7 @@ remain recoverable from Git.
 
 Use the [safe destruction procedure](safe-destruction.md). The monitoring uninstaller requires explicit confirmation and verifies the cluster before removing custom resources and the Helm release. It retains the namespace and shared CRDs; the full preparation workflow then removes the dedicated namespace.
 
-## Offline Validation Results
+## Earlier offline validation results
 
 | Validation | Result |
 |---|---|
@@ -202,8 +201,7 @@ Use the [safe destruction procedure](safe-destruction.md). The monitoring uninst
 
 ## Current Limitations
 
-The monitoring configuration has passed offline
-validation but has not yet been deployed to AWS EKS.
+The monitoring configuration has passed offline validation but has not yet been deployed to AWS EKS in the automated root stack. The table records earlier checks; see [validation](validation.md) for the current CI scope.
 
 Live scrape targets, metric availability, alert
 evaluation, dashboard provisioning, resource scheduling

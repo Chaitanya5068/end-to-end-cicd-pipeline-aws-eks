@@ -30,8 +30,7 @@ AWS credentials must not be committed to Git.
 Terraform state, local backend configuration, private
 keys, kubeconfig and Docker credentials remain ignored.
 
-The local credential scan is a basic heuristic scan
-of selected tracked files. It does not replace a
+The CI credential scan is a basic heuristic scan of tracked files. It does not replace a
 dedicated secret scanner or Git history audit.
 
 ## EC2 Capacity
@@ -42,9 +41,7 @@ The automated root stack chooses eligible x86_64 instances for Jenkins (at least
 
 Verify current regional prices using AWS Pricing Calculator.
 
-Cost categories include EKS, EC2, EBS, NAT Gateway,
-ALB, public IPv4 addresses, ECR, CloudWatch,
-data transfer and applicable taxes.
+Cost categories include EKS, EC2, EBS, NAT Gateway, ALB, public IPv4 addresses, ECR, CloudWatch, Firehose, S3, data transfer and applicable taxes. Review current prices before authorizing deployment; no cost measurement has been made.
 
 Use short demonstration sessions and remove
 billable infrastructure after testing.
