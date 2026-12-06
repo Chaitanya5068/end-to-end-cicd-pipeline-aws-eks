@@ -168,32 +168,29 @@ and authorized AWS credentials. Prefer temporary credentials. Terraform and AWS 
 use the same process environment; do not put secrets in Terraform variables,
 backend files, shell history or Jenkins configuration.
 
-For a new deployment, in PowerShell, enter credentials without echoing secrets:
+For a new deployment using a dedicated IAM user with long-lived keys, enter credentials in PowerShell 7. Prefer temporary credentials where available; CloudShell uses its own session.
 
 ```powershell
-$env:AWS_ACCESS_KEY_ID = Read-Host "AWS access key ID"
-$env:AWS_SECRET_ACCESS_KEY = Read-Host "AWS secret access key" -MaskInput
-$token = Read-Host "Session token (empty for long-lived credentials)" -MaskInput
-if ($token) { $env:AWS_SESSION_TOKEN = $token } else {
-    Remove-Item Env:AWS_SESSION_TOKEN -ErrorAction SilentlyContinue
-}
-Remove-Variable token
+$env:AWS_ACCESS_KEY_ID = (Read-Host "AWS access key ID").Trim()
+$secret = Read-Host "AWS secret access key" -AsSecureString
+$env:AWS_SECRET_ACCESS_KEY = [System.Net.NetworkCredential]::new("", $secret).Password.Trim()
+Remove-Variable secret
+Remove-Item Env:AWS_SESSION_TOKEN,Env:AWS_PROFILE,Env:AWS_DEFAULT_PROFILE -ErrorAction SilentlyContinue
 $env:AWS_REGION = "us-east-1"
-aws sts get-caller-identity
+$env:AWS_DEFAULT_REGION = "us-east-1"
+$env:AWS_EC2_METADATA_DISABLED = "true"
+$env:AWS_PAGER = ""
+$env:AWS_CONFIG_FILE = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString("N"))
+$env:AWS_SHARED_CREDENTIALS_FILE = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString("N"))
+if ($env:AWS_ACCESS_KEY_ID -notmatch '^AKIA[A-Z0-9]{16}$' -or $env:AWS_SECRET_ACCESS_KEY.Length -ne 40) { throw "Invalid IAM key format" }
+aws sts get-caller-identity --cli-connect-timeout 10 --cli-read-timeout 15
+if ($LASTEXITCODE -ne 0) { throw "AWS authentication failed" }
 ```
 
-Use PowerShell 7. Do not continue if the returned identity is not the intended
+Use a dedicated PowerShell 7 session. Do not continue if the returned identity is not the intended
 deployment identity. CloudShell users may instead use its existing session.
 
-For a fresh bootstrap only, generate a stable ID and save it in the ignored
-bootstrap terraform.tfvars file:
-
-```powershell
-$id = (Get-Date -Format yyyyMMdd) + "-" + ([guid]::NewGuid().ToString("N").Substring(0,8))
-```
-
-Set `deployment_id` to this value once. Never regenerate it for an existing
-deployment. The empty default preserves the legacy bucket naming scheme.
+The fresh setup below generates and saves a stable deployment ID automatically. Never regenerate it for an existing deployment. The empty default preserves the legacy bucket naming scheme.
 Do not set a new ID against an existing bootstrap state. Preserve that state
 and its bucket. The bootstrap output `backend_config` provides the bucket,
 region, state key, locking and allowed account settings for the dev backend.
@@ -201,8 +198,8 @@ The generated backend must remain ignored by Git.
 
 The default EC2 sizing is one t3.large Jenkins server and two t3.medium
 workers (6 vCPUs total). Check regional quota, available capacity and EBS
-encryption before provisioning. Configure one Jenkins executor and use the
-Terraform cluster and repository outputs as Jenkins build parameters.
+encryption before provisioning. Configure one executor on the
+built-in Jenkins node. Terraform writes the deployment targets to `/etc/devops/deployment.json`; the pipeline reads them automatically.
 
 The current implementation is intended for one active deployment per AWS
 account and region with default resource names. Separate buckets alone do
@@ -213,6 +210,7 @@ After the session, clear process credentials:
 
 ```powershell
 Remove-Item Env:AWS_ACCESS_KEY_ID,Env:AWS_SECRET_ACCESS_KEY,Env:AWS_SESSION_TOKEN -ErrorAction SilentlyContinue
+# Close this dedicated PowerShell session to discard the other environment overrides.
 ```
 
 Do not delete shared AWS profiles or existing Terraform state as part of
@@ -312,7 +310,7 @@ Keep bootstrap state, deployment variables and backend securely backed up outsid
 
 ### Deployment-specific targets
 
-The fresh setup generates unique IAM prefixes, VPC, EKS and ECR names. Set Jenkins build parameters to the Terraform outputs, and export EKS_CLUSTER to the actual cluster name before running administrative Bash scripts. Use the correct deployment checkout and state for every operation. Concurrent deployment capacity is not guaranteed; the conservative EC2 preflight still requires no active instances.
+The fresh setup generates unique IAM prefixes, VPC, EKS and ECR names. Jenkins reads its targets automatically from `/etc/devops/deployment.json`. Export EKS_CLUSTER to the actual cluster name before running administrative Bash scripts. Use the correct deployment checkout and state for every operation. Concurrent deployment capacity is not guaranteed; the conservative EC2 preflight still requires no active instances.
 
 ### CloudShell provisioning
 
@@ -359,7 +357,7 @@ umask 077
 export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 boot=terraform/bootstrap
 dev=terraform/environments/dev
-for f in "$boot/terraform.tfstate" "$boot/terraform.tfvars" "$boot/terraform.tfvars.json" "$boot/.terraform" "$dev/backend.tf" "$dev/backend.tf.json" "$dev/terraform.tfvars" "$dev/terraform.tfvars.json" "$dev/.terraform"; do
+for f in "$boot/terraform.tfstate" "$boot/terraform.tfvars" "$boot/terraform.tfvars.json" "$boot/expected-account.tfvars.json" "$boot/.terraform" "$dev/backend.tf" "$dev/backend.tf.json" "$dev/terraform.tfvars" "$dev/terraform.tfvars.json" "$dev/.terraform"; do
   test ! -e "$f" || { echo "Existing deployment: resume instead"; exit 1; }
 done
 account=$(aws sts get-caller-identity --query Account --output text)
@@ -389,6 +387,7 @@ for key,value in values.items():
     text,count=re.subn(pattern,lambda m:key+" = "+json.dumps(value),text)
     assert count==1,key
 (boot/"terraform.tfvars.json").write_text(json.dumps({"deployment_id":id})+"\n")
+(boot/"expected-account.tfvars.json").write_text(json.dumps({"expected_account":os.environ["account"]})+"\n")
 (dev/"terraform.tfvars").write_text(text)
 PY
 terraform -chdir="$boot" init -input=false
@@ -408,6 +407,9 @@ umask 077
 export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 boot=terraform/bootstrap
 dev=terraform/environments/dev
+expected=$(python3 -c 'import json; print(json.load(open("terraform/bootstrap/expected-account.tfvars.json"))["expected_account"])')
+account=$(aws sts get-caller-identity --query Account --output text)
+[[ "$account" == "$expected" ]] || { echo "AWS account mismatch"; exit 1; }
 read -r -p "Type APPLY-BOOTSTRAP to create the state bucket: " answer
 [[ "$answer" == APPLY-BOOTSTRAP ]]
 terraform -chdir="$boot" apply bootstrap.tfplan
@@ -423,7 +425,7 @@ terraform -chdir="$dev" plan -out=deployment.tfplan
 ```
 
 Keep the bootstrap state and generated files in a secure backup outside Git.
-CloudShell home storage is limited; check free space before provider downloads.
+CloudShell home storage is limited; check free space before provider downloads. Back up the ignored expected-account.tfvars.json identity guard with the deployment files. The guard checks the account before applying, but is not a provider-level account restriction.
 If a step fails, inspect existing state and resume rather than rerunning the
 fresh setup. Do not grant Jenkins infrastructure administrator permissions.
 Private EKS administration requires authorized network connectivity and a
