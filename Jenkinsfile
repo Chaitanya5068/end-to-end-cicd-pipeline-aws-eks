@@ -352,6 +352,13 @@ pipeline {
         }
 
         always {
+            script {
+                if (fileExists('scripts/archive-build-reports.sh')) {
+                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                        sh 'bash scripts/archive-build-reports.sh'
+                    }
+                }
+            }
             sh '''
                 if [ -n "${ECR_REGISTRY:-}" ]; then
                     docker logout "$ECR_REGISTRY" || true
