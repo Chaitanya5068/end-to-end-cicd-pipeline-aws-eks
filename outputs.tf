@@ -11,7 +11,8 @@ output "logs_console_url" {
 }
 
 output "deployment_status" {
-  value = "CORE_INFRASTRUCTURE_ONLY"
+  value      = "APPLICATION_READINESS_VERIFIED"
+  depends_on = [aws_ssm_association.application_ready]
 }
 
 output "vpc_id" {
