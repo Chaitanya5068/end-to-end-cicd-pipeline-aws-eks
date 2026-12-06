@@ -40,4 +40,7 @@ bash scripts/install-eks-addons.sh '${vpc}' '${alb_role}'
 bash scripts/install-logging.sh
 kubectl rollout status daemonset/fluent-bit -n logging --timeout=300s
 kubectl auth can-i list events --all-namespaces --as=system:serviceaccount:logging:fluent-bit
- touch /var/log/eks-bootstrap-success
+touch /var/log/eks-bootstrap-success
+bash scripts/install-monitoring.sh
+bash scripts/verify-monitoring.sh --infrastructure-only
+touch /var/log/monitoring-bootstrap-success
