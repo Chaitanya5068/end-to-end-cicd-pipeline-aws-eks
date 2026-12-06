@@ -20,6 +20,12 @@ sudo apt-get install -y jenkins
 
 sudo usermod -aG docker jenkins
 
+sudo install -d -m 0755 /etc/systemd/system/jenkins.service.d
+sudo tee /etc/systemd/system/jenkins.service.d/memory.conf >/dev/null <<'EOF'
+[Service]
+Environment="JAVA_OPTS=-Djava.awt.headless=true -Xms256m -Xmx1024m"
+EOF
+
 sudo systemctl daemon-reload
 sudo systemctl enable jenkins
 sudo systemctl restart jenkins

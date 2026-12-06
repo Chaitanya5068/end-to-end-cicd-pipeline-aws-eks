@@ -5,7 +5,6 @@ metadata:
   namespace: devops
 
   annotations:
-    alb.ingress.kubernetes.io/load-balancer-name: devops-app-alb
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
 

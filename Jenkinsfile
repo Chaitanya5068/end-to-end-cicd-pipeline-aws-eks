@@ -1,5 +1,5 @@
 pipeline {
-    agent any
+    agent { label 'built-in' }
 
     options {
         disableConcurrentBuilds()
@@ -13,11 +13,8 @@ pipeline {
     }
 
     environment {
-        AWS_REGION = 'us-east-1'
-        AWS_DEFAULT_REGION = 'us-east-1'
-        EKS_CLUSTER = 'devops-eks-cluster'
-        ECR_REPOSITORY = 'devops-java-app'
-        NAMESPACE = 'devops'
+        MAVEN_OPTS = '-Xmx512m'
+        SONAR_SCANNER_JAVA_OPTS = '-Xmx512m'
         APP_NAME = 'devops-java-app'
         SONAR_PROJECT_KEY = 'devops-java-app'
     }
@@ -29,6 +26,15 @@ pipeline {
                 checkout scm
 
                 script {
+                    def targets = sh(script: """python3 -c 'import json,re; c=json.load(open("/etc/devops/deployment.json")); keys=["aws_region","eks_cluster_name","ecr_repository_name","application_namespace"]; patterns=["[a-z]{2}-[a-z]+-[0-9]+","[A-Za-z0-9][A-Za-z0-9_-]{0,99}","[a-z0-9][a-z0-9._/-]{1,255}","[a-z0-9]([-a-z0-9]*[a-z0-9])?"]; assert all(re.fullmatch(p,c[k]) for k,p in zip(keys,patterns)), "Invalid deployment configuration"; print(" ".join(c[k] for k in keys))'""", returnStdout: true).trim().split(' ')
+                    if (targets.size() != 4) {
+                        error('Invalid Terraform deployment configuration')
+                    }
+                    env.AWS_REGION = targets[0]
+                    env.AWS_DEFAULT_REGION = targets[0]
+                    env.EKS_CLUSTER = targets[1]
+                    env.ECR_REPOSITORY = targets[2]
+                    env.NAMESPACE = targets[3]
                     env.PREVIOUS_REVISION = ''
                     env.PREVIOUS_IMAGE = ''
 
@@ -159,6 +165,7 @@ pipeline {
             steps {
                 sh '''
                     trivy image \
+                        --parallel 1 \
                         --scanners vuln \
                         --severity HIGH,CRITICAL \
                         --exit-code 1 \

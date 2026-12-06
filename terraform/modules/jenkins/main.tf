@@ -29,12 +29,18 @@ locals {
   user_data = replace(
     templatefile("${path.module}/user-data.sh.tftpl", {
       scripts = local.installation_scripts
+      deployment_config = base64encode(jsonencode({
+        aws_region            = var.aws_region
+        eks_cluster_name      = var.eks_cluster_name
+        ecr_repository_name   = var.ecr_repository_name
+        application_namespace = var.application_namespace
+      }))
     }),
     "\r\n",
     "\n"
   )
 
-  user_data_base64 = base64encode(local.user_data)
+  user_data_base64 = base64gzip(local.user_data)
 
   user_data_size = (
     length(local.user_data_base64) * 3 / 4
@@ -59,7 +65,7 @@ resource "aws_instance" "jenkins" {
     aws_vpc_security_group_egress_rule.jenkins_outbound
   ]
 
-  user_data                   = local.user_data
+  user_data_base64            = local.user_data_base64
   user_data_replace_on_change = true
 
   monitoring = false
