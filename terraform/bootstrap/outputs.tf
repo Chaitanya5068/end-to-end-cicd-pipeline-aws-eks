@@ -17,11 +17,11 @@ output "backend_config" {
   description = "Backend configuration for dev environment"
 
   value = {
-    bucket       = aws_s3_bucket.terraform_state.bucket
-    key          = "dev/terraform.tfstate"
-    region       = var.aws_region
-    encrypt      = true
-    use_lockfile = true
+    bucket              = aws_s3_bucket.terraform_state.bucket
+    key                 = "dev/terraform.tfstate"
+    region              = var.aws_region
+    encrypt             = true
+    use_lockfile        = true
     allowed_account_ids = [data.aws_caller_identity.current.account_id]
   }
 }
