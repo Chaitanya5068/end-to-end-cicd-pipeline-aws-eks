@@ -26,6 +26,15 @@ jobs:
         run: |
           set -euo pipefail
           for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Validate monitoring Helm chart
+        run: |
+          set -euo pipefail
+          source monitoring/helm/versions.env
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm pull prometheus-community/kube-prometheus-stack --version "$MONITORING_CHART_VERSION" --destination /tmp
+          chart="/tmp/kube-prometheus-stack-$MONITORING_CHART_VERSION.tgz"
+          helm lint "$chart" --kube-version 1.36.0 -f monitoring/helm/kube-prometheus-stack-values.yaml
+          helm template monitoring "$chart" --namespace monitoring --kube-version 1.36.0 -f monitoring/helm/kube-prometheus-stack-values.yaml > /tmp/monitoring-rendered.yaml
       - name: Check tracked credentials and account IDs
         run: |
           set -euo pipefail
