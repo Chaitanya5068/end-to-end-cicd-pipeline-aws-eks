@@ -11,7 +11,7 @@ rm -f /tmp/devops-cloudwatch-agent.deb
 python3 - "$group" "$region" <<'PY'
 import json, sys
 group, region = sys.argv[1:]
-paths = ["/var/log/devops-bootstrap.log", "/var/log/cloud-init-output.log", "/var/log/syslog"]
+paths = ["/var/log/devops-bootstrap.log", "/var/log/cloud-init-output.log", "/var/log/syslog", "/var/lib/jenkins/jobs/devops-platform/builds/*/log"]
 config = {"agent": {"region": region}, "logs": {"logs_collected": {"files": {"collect_list": [
     {"file_path": p, "log_group_name": group, "log_stream_name": "{instance_id}/" + p.rsplit("/", 1)[-1]} for p in paths
 ]}}}}
