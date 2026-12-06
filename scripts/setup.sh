@@ -28,6 +28,7 @@ SCRIPTS=(
     "kustomize.sh"
     "sonarqube.sh"
     "trivy.sh"
+    "configure-jenkins.sh"
     "verify.sh"
 )
 
