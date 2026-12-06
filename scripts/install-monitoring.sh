@@ -37,6 +37,14 @@ echo "===== CREATE MONITORING NAMESPACE ====="
 kubectl apply \
     -f "$PROJECT_DIR/monitoring/manifests/namespace.yaml"
 
+echo "===== GRAFANA ADMIN SECRET ====="
+if ! kubectl -n "$MONITORING_NAMESPACE" get secret devops-grafana-admin >/dev/null 2>&1; then
+    python3 - <<'PY' | kubectl create -f -
+import json, secrets
+print(json.dumps({"apiVersion":"v1","kind":"Secret","metadata":{"name":"devops-grafana-admin","namespace":"monitoring"},"type":"Opaque","stringData":{"admin-user":"admin","admin-password":secrets.token_urlsafe(32)}}))
+PY
+fi
+
 echo "===== CONFIGURE HELM REPOSITORY ====="
 
 helm repo add prometheus-community \
