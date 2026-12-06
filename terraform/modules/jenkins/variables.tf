@@ -55,3 +55,15 @@ variable "application_namespace" {
   type        = string
   description = "Target Kubernetes namespace"
 }
+
+variable "logs_bucket_name" {
+  description = "Optional centralized log bucket"
+  type        = string
+  default     = ""
+}
+
+variable "ec2_log_group" {
+  description = "Optional EC2 CloudWatch log group"
+  type        = string
+  default     = ""
+}
