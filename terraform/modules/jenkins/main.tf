@@ -12,7 +12,8 @@ locals {
     "kustomize.sh",
     "sonarqube.sh",
     "trivy.sh",
-    "verify.sh"
+    "verify.sh",
+    "install-ec2-logging.sh"
   ]
 
   installation_scripts = {
@@ -34,6 +35,8 @@ locals {
         eks_cluster_name      = var.eks_cluster_name
         ecr_repository_name   = var.ecr_repository_name
         application_namespace = var.application_namespace
+        logs_bucket_name      = var.logs_bucket_name
+        ec2_log_group         = var.ec2_log_group
       }))
     }),
     "\r\n",
