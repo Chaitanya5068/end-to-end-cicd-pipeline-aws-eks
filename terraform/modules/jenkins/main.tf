@@ -14,7 +14,8 @@ locals {
     "trivy.sh",
     "verify.sh",
     "install-ec2-logging.sh",
-    "configure-jenkins.sh"
+    "configure-jenkins.sh",
+    "initial-build.py"
   ]
 
   installation_scripts = {
