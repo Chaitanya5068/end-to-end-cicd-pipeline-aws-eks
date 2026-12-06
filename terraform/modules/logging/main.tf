@@ -36,7 +36,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
     id     = "expire-logs"
     status = "Enabled"
 
-    filter {}
+    filter {
+      prefix = "infrastructure/"
+    }
 
     expiration {
       days = var.retention_days
@@ -44,6 +46,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
 
     abort_incomplete_multipart_upload {
       days_after_initiation = 7
+    }
+  }
+
+  dynamic "rule" {
+    for_each = toset(["application/", "cicd/", "cloudwatch/"])
+    content {
+      id     = "expire-${trim(rule.value, "/")}"
+      status = "Enabled"
+      filter {
+        prefix = rule.value
+      }
+      expiration {
+        days = var.retention_days
+      }
     }
   }
 }
