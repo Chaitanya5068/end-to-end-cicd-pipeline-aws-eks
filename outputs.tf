@@ -11,7 +11,7 @@ output "logs_console_url" {
 }
 
 output "deployment_status" {
-  value      = "APPLICATION_READINESS_VERIFIED"
+  value      = var.prepare_destroy ? "DESTROY_PREPARATION_REQUESTED" : "APPLICATION_READINESS_VERIFIED"
   depends_on = [aws_ssm_association.application_ready]
 }
 
@@ -251,4 +251,18 @@ output "aws_console_urls" {
     cloudwatch      = "https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}"
     session_manager = "https://${var.aws_region}.console.aws.amazon.com/systems-manager/session-manager/sessions?region=${var.aws_region}"
   }
+}
+
+output "expected_account_id" {
+  description = "Authorized deployment account used by the provider"
+  value       = var.expected_account_id
+}
+
+output "repository_branch" {
+  value = var.repository_branch
+}
+
+output "active_regional_vcpus" {
+  description = "Conservative count of active EC2 vCPUs before deployment; omitted during destruction preparation"
+  value       = var.prepare_destroy ? null : local.active_vcpus
 }

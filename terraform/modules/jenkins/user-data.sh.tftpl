@@ -3,6 +3,9 @@ set -euo pipefail
 
 exec > >(tee -a /var/log/devops-bootstrap.log) 2>&1
 
+trap 'touch /var/log/devops-bootstrap-failed' EXIT
+rm -f /var/log/devops-bootstrap-failed /var/log/devops-bootstrap-success
+
 echo "Starting DevOps server bootstrap"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -57,4 +60,5 @@ bash "$SCRIPT_DIR/setup.sh"
 
 touch /var/log/devops-bootstrap-success
 
+trap - EXIT
 echo "DevOps server bootstrap completed successfully"

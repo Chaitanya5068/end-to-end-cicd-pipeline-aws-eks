@@ -147,6 +147,10 @@ The monitoring configuration has passed offline validation.
 Live AWS EKS deployment and runtime verification are pending.
 
 
+## Root deployment safeguards
+
+The root provider requires the intended AWS account ID through `TF_VAR_expected_account_id` or an equivalent runtime Terraform variable. Never commit account-specific values. The `repository_branch` variable selects the reviewed Jenkins SCM branch; the integration feature branch is the default. EC2 preflight conservatively counts all active regional EC2 vCPUs in addition to the full requested platform capacity, so existing deployments may fail a normal re-plan without spare capacity. Destruction preparation skips this additional capacity check. Live deployment remains on hold.
+
 ## Safe destruction
 
 Use the two-stage [safe destruction guide](docs/safe-destruction.md). Never run a direct destroy against a live cluster without preparation. The state bootstrap and backups are outside this cleanup procedure.

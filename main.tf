@@ -73,6 +73,7 @@ module "jenkins" {
   eks_cluster_name      = "${local.name_prefix}-eks"
   ecr_repository_name   = "${local.name_prefix}-java-app"
   application_namespace = "devops"
+  repository_branch     = var.repository_branch
 
   vpc_id    = module.vpc.vpc_id
   subnet_id = module.vpc.public_subnet_ids[0]

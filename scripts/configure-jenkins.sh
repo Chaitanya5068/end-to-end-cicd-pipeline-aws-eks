@@ -115,12 +115,17 @@ import jenkins.model.Jenkins
 import org.jenkinsci.plugins.workflow.job.WorkflowJob
 import org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition
 import hudson.plugins.git.GitSCM
+import groovy.json.JsonSlurperClassic
 def j = Jenkins.get()
 def job = j.getItem('devops-platform')
 if (job == null) {
     job = j.createProject(WorkflowJob, 'devops-platform')
     def scm = new GitSCM('https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks.git')
-    scm.branches = [new hudson.plugins.git.BranchSpec('*/feature/fully-automated-devops-platform')]
+    def branch = new JsonSlurperClassic().parse(new File('/etc/devops/deployment.json')).repository_branch
+    if (!(branch ==~ /[A-Za-z0-9][A-Za-z0-9._\/-]{0,199}/) || branch.contains('..') || branch.contains('//') || branch.endsWith('/') || branch.endsWith('.')) {
+        throw new IllegalArgumentException('Invalid SCM branch')
+    }
+    scm.branches = [new hudson.plugins.git.BranchSpec('refs/heads/' + branch)]
     def definition = new CpsScmFlowDefinition(scm, 'Jenkinsfile')
     definition.setLightweight(true)
     job.definition = definition

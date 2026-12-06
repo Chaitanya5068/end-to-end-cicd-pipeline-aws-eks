@@ -225,11 +225,11 @@ fi
 
 echo "===== VERIFY PROMETHEUS ALERT RULES ====="
 
-curl -fsS --max-time 10 \
+for attempt in $(seq 1 30); do
+    if curl -fsS --max-time 10 \
     "http://127.0.0.1:$PROM_PORT/api/v1/rules" \
-    > "$WORK_DIR/rules.json"
-
-python3 - "$WORK_DIR/rules.json" <<'PY'
+    > "$WORK_DIR/rules.json" &&
+    python3 - "$WORK_DIR/rules.json" <<'PY'
 import json
 import sys
 
@@ -276,6 +276,12 @@ for name in sorted(expected):
 
 print("Verified custom alert rules:", len(expected))
 PY
+    then
+        break
+    fi
+    [[ "$attempt" != 30 ]] || { echo "Alert rules did not become healthy"; exit 1; }
+    sleep 10
+done
 
 echo "===== GRAFANA HEALTH ====="
 

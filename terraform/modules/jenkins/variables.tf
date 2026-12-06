@@ -67,3 +67,14 @@ variable "ec2_log_group" {
   type        = string
   default     = ""
 }
+
+variable "repository_branch" {
+  description = "Reviewed literal Git branch for Jenkins"
+  type        = string
+  default     = "main"
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$", var.repository_branch)) && !strcontains(var.repository_branch, "..") && !strcontains(var.repository_branch, "//") && !endswith(var.repository_branch, "/") && !endswith(var.repository_branch, ".")
+    error_message = "Supply a literal Git branch name."
+  }
+}

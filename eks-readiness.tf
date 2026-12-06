@@ -1,4 +1,5 @@
 resource "aws_ssm_association" "eks_ready" {
+  count            = var.prepare_destroy ? 0 : 1
   name             = "AWS-RunShellScript"
   association_name = "${local.name_prefix}-eks-ready"
 
@@ -16,10 +17,11 @@ resource "aws_ssm_association" "eks_ready" {
 }
 
 output "eks_readiness_association_id" {
-  value = aws_ssm_association.eks_ready.association_id
+  value = try(aws_ssm_association.eks_ready[0].association_id, null)
 }
 
 resource "aws_ssm_association" "monitoring_ready" {
+  count            = var.prepare_destroy ? 0 : 1
   name             = "AWS-RunShellScript"
   association_name = "${local.name_prefix}-monitoring-ready"
 
@@ -38,5 +40,15 @@ resource "aws_ssm_association" "monitoring_ready" {
 }
 
 output "monitoring_readiness_association_id" {
-  value = aws_ssm_association.monitoring_ready.association_id
+  value = try(aws_ssm_association.monitoring_ready[0].association_id, null)
+}
+
+moved {
+  from = aws_ssm_association.eks_ready
+  to   = aws_ssm_association.eks_ready[0]
+}
+
+moved {
+  from = aws_ssm_association.monitoring_ready
+  to   = aws_ssm_association.monitoring_ready[0]
 }

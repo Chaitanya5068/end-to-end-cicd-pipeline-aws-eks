@@ -2,6 +2,11 @@ variable "aws_region" {
   description = "AWS deployment region"
   type        = string
   default     = "us-east-1"
+
+  validation {
+    condition     = can(regex("^[a-z]{2}-[a-z]+-[0-9]+$", var.aws_region))
+    error_message = "Use a valid commercial AWS region name."
+  }
 }
 
 variable "log_retention_days" {
@@ -59,5 +64,26 @@ variable "delete_log_archive" {
   validation {
     condition     = !var.delete_log_archive || var.prepare_destroy
     error_message = "Archive deletion requires explicit destroy preparation."
+  }
+}
+
+variable "expected_account_id" {
+  description = "Explicit AWS account ID supplied at runtime; never commit account-specific values"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.expected_account_id))
+    error_message = "Supply the intended 12-digit AWS account ID."
+  }
+}
+
+variable "repository_branch" {
+  description = "Reviewed Git branch used by the Jenkins SCM job"
+  type        = string
+  default     = "feature/fully-automated-devops-platform"
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$", var.repository_branch)) && !strcontains(var.repository_branch, "..") && !strcontains(var.repository_branch, "//") && !endswith(var.repository_branch, "/") && !endswith(var.repository_branch, ".")
+    error_message = "Supply a literal Git branch name, not a wildcard or expression."
   }
 }

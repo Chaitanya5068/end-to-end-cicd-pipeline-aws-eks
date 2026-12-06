@@ -39,6 +39,7 @@ locals {
         application_namespace = var.application_namespace
         logs_bucket_name      = var.logs_bucket_name
         ec2_log_group         = var.ec2_log_group
+        repository_branch     = var.repository_branch
       }))
     }),
     "\r\n",

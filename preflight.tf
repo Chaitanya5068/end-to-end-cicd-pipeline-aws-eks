@@ -72,6 +72,28 @@ data "aws_servicequotas_service_quota" "ec2" {
 
 data "aws_ebs_encryption_by_default" "current" {}
 
+# Count all active regional EC2 instances conservatively, including other quota families.
+# Preparation must remain possible when the deployment itself consumes the quota.
+data "aws_instances" "active" {
+  count = var.prepare_destroy ? 0 : 1
+
+  instance_state_names = ["pending", "running", "stopping", "shutting-down"]
+}
+
+data "aws_instance" "active" {
+  for_each    = var.prepare_destroy ? toset([]) : toset(data.aws_instances.active[0].ids)
+  instance_id = each.key
+}
+
+data "aws_ec2_instance_type" "active" {
+  for_each      = toset([for instance in data.aws_instance.active : instance.instance_type])
+  instance_type = each.key
+}
+
+locals {
+  active_vcpus = sum(concat([0], [for instance in data.aws_instance.active : data.aws_ec2_instance_type.active[instance.instance_type].default_vcpus]))
+}
+
 resource "terraform_data" "preflight" {
   input = data.aws_caller_identity.current.account_id
 
@@ -85,8 +107,8 @@ resource "terraform_data" "preflight" {
       error_message = "No compatible eligible x86_64 instances found in both selected zones."
     }
     precondition {
-      condition     = local.required_vcpus > 0 && data.aws_servicequotas_service_quota.ec2.value >= local.required_vcpus
-      error_message = "The regional Standard On-Demand vCPU quota is insufficient."
+      condition     = var.prepare_destroy || (local.required_vcpus > 0 && data.aws_servicequotas_service_quota.ec2.value >= local.required_vcpus + local.active_vcpus)
+      error_message = "Insufficient conservative regional vCPU headroom for a fresh deployment. Review existing instances and quota; do not bypass the check."
     }
     precondition {
       condition     = data.aws_ebs_encryption_by_default.current.enabled
