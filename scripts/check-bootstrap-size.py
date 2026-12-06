@@ -24,11 +24,17 @@ import gzip
 failed = False
 with tempfile.TemporaryDirectory() as directory:
     for name, template, variables in [("Jenkins", "terraform/modules/jenkins/user-data.sh.tftpl", jvars), ("EKS bootstrap", "terraform/bootstrap-eks.sh.tftpl", evars)]:
-        expression = "base64gzip(templatefile(" + json.dumps(str(root/template)) + ", jsondecode(" + json.dumps(json.dumps(variables)) + ")))"
-        result = subprocess.run(["terraform", "console", "-no-color"], cwd=directory, input=expression+"\n", text=True, capture_output=True, check=True)
+        fixture = Path(directory)
+        (fixture / "fixture.json").write_text(json.dumps(variables))
+        (fixture / "main.tf.json").write_text(json.dumps({
+            "output": {"payload": {"value": "${base64gzip(templatefile(" + json.dumps(str(root/template)) + ", jsondecode(file(\"fixture.json\"))))}"}}
+        }))
+        result = subprocess.run(["terraform", "console", "-no-color"], cwd=directory, input='base64gzip(templatefile(' + json.dumps(str(root/template)) + ', jsondecode(file("fixture.json"))))\n', text=True, capture_output=True, timeout=60)
+        if result.returncode:
+            raise SystemExit(result.stderr)
         compressed = base64.b64decode(json.loads(result.stdout.strip()))
         print(f"{name}: {len(compressed)} / 16384 bytes", flush=True)
-        subprocess.run(["bash", "-n"], input=gzip.decompress(compressed), check=True)
+        subprocess.run(["bash", "-n"], input=gzip.decompress(compressed), check=True, timeout=15)
         failed |= len(compressed) > 16384
 if failed:
     raise SystemExit("Bootstrap payload exceeds EC2 limit")
