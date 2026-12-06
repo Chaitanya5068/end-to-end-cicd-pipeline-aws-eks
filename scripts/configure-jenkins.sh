@@ -47,7 +47,7 @@ done
 # Plugin manager resolves compatible dependencies against installed Jenkins WAR.
 curl -fsSL --retry 3 https://github.com/jenkinsci/plugin-installation-manager-tool/releases/download/2.13.2/jenkins-plugin-manager-2.13.2.jar -o /tmp/jenkins-plugin-manager.jar
 systemctl stop jenkins
-java -jar /tmp/jenkins-plugin-manager.jar --war /usr/share/java/jenkins.war --plugin-download-directory /var/lib/jenkins/plugins --plugins configuration-as-code workflow-aggregator git credentials-binding junit sonar
+java -jar /tmp/jenkins-plugin-manager.jar --war /usr/share/java/jenkins.war --plugin-download-directory /var/lib/jenkins/plugins --plugins configuration-as-code workflow-aggregator workflow-job pipeline-model-definition git credentials-binding junit sonar
 chown -R jenkins:jenkins /var/lib/jenkins/plugins
 rm -f /tmp/jenkins-plugin-manager.jar
 install -d -o jenkins -g jenkins -m 0750 /var/lib/jenkins/init.groovy.d
@@ -127,4 +127,5 @@ for i in range(90):
 else:
     raise SystemExit("Authenticated Jenkins job readiness failed")
 PY
+touch /etc/devops/secrets/jenkins-ready
 echo "Jenkins and SonarQube configured; pipeline disabled until EKS readiness."
