@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+exec > >(tee -a /var/log/eks-bootstrap.log) 2>&1
+export DEBIAN_FRONTEND=noninteractive
+export AWS_REGION='${region}'
+export EKS_CLUSTER='${cluster}'
+export LOGS_BUCKET='${bucket}'
+export FLUENT_BIT_ROLE_ARN='${fluent_role}'
+export APPLICATION_LOG_GROUP='${log_group}'
+export FLUENT_BIT_CHART_VERSION='${chart}'
+export KUBECONFIG=/root/.kube/config
+mkdir -p /opt/eks-bootstrap /root/.kube
+chmod 700 /root/.kube
+cd /opt/eks-bootstrap
+%{ for path, content in files ~}
+mkdir -p "$(dirname '${path}')"
+base64 -d > '${path}' <<'FILE_EOF'
+${content}
+FILE_EOF
+%{ endfor ~}
+apt-get update
+apt-get install -y curl unzip ca-certificates
+for script in awscli kubectl helm; do
+    bash "scripts/$script.sh"
+done
+aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER"
+for attempt in $(seq 1 60); do
+    if kubectl --request-timeout=10s auth can-i create namespaces; then
+        break
+    fi
+    sleep 10
+done
+bash scripts/install-eks-addons.sh '${vpc}' '${alb_role}'
+bash scripts/install-logging.sh
+kubectl rollout status daemonset/fluent-bit -n logging --timeout=300s
+touch /var/log/eks-bootstrap-success
