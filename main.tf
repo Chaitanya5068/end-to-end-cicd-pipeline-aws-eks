@@ -23,6 +23,7 @@ module "logging" {
 
   bucket_name    = "${local.name_prefix}-${data.aws_caller_identity.current.account_id}-logs"
   retention_days = var.log_retention_days
+  force_destroy  = var.delete_log_archive
 
   depends_on = [terraform_data.foundation_guard, terraform_data.preflight]
 }

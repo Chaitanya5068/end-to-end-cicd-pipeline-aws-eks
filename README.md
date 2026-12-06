@@ -147,6 +147,10 @@ The monitoring configuration has passed offline validation.
 Live AWS EKS deployment and runtime verification are pending.
 
 
+## Safe destruction
+
+Use the two-stage [safe destruction guide](docs/safe-destruction.md). Never run a direct destroy against a live cluster without preparation. The state bootstrap and backups are outside this cleanup procedure.
+
 ## AWS console access
 
 After successful root deployment, `terraform output -json aws_console_urls` lists AWS console entry points and `terraform output application_url` returns the application URL. Administration uses the AWS console Session Manager browser shell; private web dashboards are not directly exposed. See [AWS console and private administration](docs/secure-browser-access.md).

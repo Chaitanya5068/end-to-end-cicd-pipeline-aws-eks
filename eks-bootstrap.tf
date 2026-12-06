@@ -132,7 +132,7 @@ output "bootstrap_instance_id" {
 }
 
 locals {
-  bootstrap_files = toset(concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-monitoring.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh"]))
+  bootstrap_files = toset(concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-monitoring.sh", "scripts/uninstall-monitoring.sh", "scripts/prepare-destroy.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh"]))
   bootstrap_user_data = base64gzip(templatefile("${path.module}/terraform/bootstrap-eks.sh.tftpl", {
     region   = var.aws_region
     cluster  = module.eks.cluster_name

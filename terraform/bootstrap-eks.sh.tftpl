@@ -19,7 +19,7 @@ else
     snap start --enable amazon-ssm-agent
 fi
 apt-get update
-apt-get install -y curl unzip ca-certificates
+apt-get install -y curl unzip ca-certificates python3
 # Install AWS CLI before retrieving private assets.
 curl --fail --silent --show-error --retry 5 --max-time 300 https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/bootstrap-awscli.zip
 unzip -q /tmp/bootstrap-awscli.zip -d /tmp/bootstrap-awscli

@@ -44,3 +44,20 @@ variable "eks_cluster_version" {
   type        = string
   default     = "1.36"
 }
+
+variable "prepare_destroy" {
+  description = "Explicitly stop Jenkins and prepare Kubernetes resources for destruction"
+  type        = bool
+  default     = false
+}
+
+variable "delete_log_archive" {
+  description = "Explicitly authorize deleting the deployment log archive during destruction, never the state bucket"
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.delete_log_archive || var.prepare_destroy
+    error_message = "Archive deletion requires explicit destroy preparation."
+  }
+}
