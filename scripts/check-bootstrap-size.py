@@ -1,0 +1,34 @@
+import json
+import re
+import subprocess
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+jenkins = (root / "terraform/modules/jenkins/main.tf").read_text()
+eks = (root / "eks-bootstrap.tf").read_text()
+scripts = re.findall(r'"([^"]+\.(?:sh|py))"', jenkins.split("installation_scripts")[0])
+files = {}
+for name in scripts:
+    files[name] = (root / "scripts" / name).read_bytes()
+import base64
+encode = lambda data: base64.b64encode(data).decode()
+config = dict(aws_region="us-east-1", eks_cluster_name="devops-abcdef123456-eks", ecr_repository_name="devops-abcdef123456-java-app", application_namespace="devops", logs_bucket_name="devops-abcdef123456-000000000000-logs", ec2_log_group="/devops-abcdef123456/ec2")
+jvars = dict(scripts={k: encode(v.replace(b"\r\n", b"\n")) for k,v in files.items()}, deployment_config=encode(json.dumps(config, separators=(",", ":")).encode()))
+paths = set()
+for pattern in re.findall(r'fileset\(path.module, "([^"]+)"\)', eks):
+    paths.update(str(p.relative_to(root)) for p in root.glob(pattern) if p.is_file())
+paths.update(re.findall(r'"((?:scripts|kubernetes)/[^"]+\.(?:sh|yaml))"', eks))
+evars = dict(region="us-east-1", cluster=config["eks_cluster_name"], vpc="vpc-0123456789abcdef0", alb_role="arn:aws:iam::"+"0"*12+":role/devops-abcdef123456-alb", fluent_role="arn:aws:iam::"+"0"*12+":role/devops-abcdef123456-fluent-bit", bucket=config["logs_bucket_name"], log_group="/devops-abcdef123456/application", chart="0.48.10", files={p: encode((root/p).read_bytes()) for p in sorted(paths)})
+import tempfile
+import gzip
+failed = False
+with tempfile.TemporaryDirectory() as directory:
+    for name, template, variables in [("Jenkins", "terraform/modules/jenkins/user-data.sh.tftpl", jvars), ("EKS bootstrap", "terraform/bootstrap-eks.sh.tftpl", evars)]:
+        expression = "base64gzip(templatefile(" + json.dumps(str(root/template)) + ", jsondecode(" + json.dumps(json.dumps(variables)) + ")))"
+        result = subprocess.run(["terraform", "console", "-no-color"], cwd=directory, input=expression+"\n", text=True, capture_output=True, check=True)
+        compressed = base64.b64decode(json.loads(result.stdout.strip()))
+        print(f"{name}: {len(compressed)} / 16384 bytes", flush=True)
+        subprocess.run(["bash", "-n"], input=gzip.decompress(compressed), check=True)
+        failed |= len(compressed) > 16384
+if failed:
+    raise SystemExit("Bootstrap payload exceeds EC2 limit")
