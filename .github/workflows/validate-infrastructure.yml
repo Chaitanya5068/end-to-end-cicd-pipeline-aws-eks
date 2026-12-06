@@ -14,11 +14,11 @@ jobs:
         with:
           terraform_version: 1.17.2
       - name: Check Terraform formatting
-        run: terraform fmt -check -recursive terraform
+        run: terraform fmt -check -recursive
       - name: Validate Terraform
         run: |
           set -euo pipefail
-          for directory in terraform/bootstrap terraform/environments/dev; do
+          for directory in . terraform/bootstrap terraform/environments/dev; do
             terraform -chdir="$directory" init -backend=false -input=false
             terraform -chdir="$directory" validate
           done
