@@ -42,18 +42,23 @@ data "aws_ec2_instance_type" "candidate" {
 locals {
   jenkins_compatible = [
     for name in var.jenkins_candidates : name
-    if try(data.aws_ec2_instance_type.candidate[name].memory_size >= 8192 &&
-      data.aws_ec2_instance_type.candidate[name].default_vcpus >= 2 &&
-    contains(data.aws_ec2_instance_type.candidate[name].supported_architectures, "x86_64"), false)
+    if try(alltrue([
+      data.aws_ec2_instance_type.candidate[name].memory_size >= 8192,
+      data.aws_ec2_instance_type.candidate[name].default_vcpus >= 2,
+      contains(data.aws_ec2_instance_type.candidate[name].supported_architectures, "x86_64")
+    ]), false)
   ]
   worker_compatible = [
     for name in var.worker_candidates : name
-    if try(data.aws_ec2_instance_type.candidate[name].memory_size >= 4096 &&
-      data.aws_ec2_instance_type.candidate[name].default_vcpus >= 2 &&
-    contains(data.aws_ec2_instance_type.candidate[name].supported_architectures, "x86_64"), false)
+    if try(alltrue([
+      data.aws_ec2_instance_type.candidate[name].memory_size >= 4096,
+      data.aws_ec2_instance_type.candidate[name].default_vcpus >= 2,
+      contains(data.aws_ec2_instance_type.candidate[name].supported_architectures, "x86_64")
+    ]), false)
   ]
-  jenkins_type   = try(local.jenkins_compatible[0], null)
-  worker_type    = try(local.worker_compatible[0], null)
+  jenkins_type = try(local.jenkins_compatible[0], null)
+  worker_type  = try(local.worker_compatible[0], null)
+
   required_vcpus = try(
     data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
     2 * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0
