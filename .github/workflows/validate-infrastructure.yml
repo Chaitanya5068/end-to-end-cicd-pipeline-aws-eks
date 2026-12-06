@@ -38,7 +38,14 @@ jobs:
         run: |
           set -euo pipefail
           for script in scripts/*.sh; do bash -n "$script"; done
-      - name: Test initial Jenkins build runner
+      - name: Validate destruction guard syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'scripts/confirm-destroy.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Write-Error; exit 1 }
+      - name: Test automation and destruction safeguards
         run: python3 -m unittest discover -s tests -v
       - name: Measure compressed bootstrap payloads
         timeout-minutes: 2

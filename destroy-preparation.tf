@@ -24,7 +24,7 @@ resource "aws_ssm_association" "stop_jenkins" {
   }
 
   parameters = {
-    commands         = "timeout 600 cloud-init status --wait && flock -w 600 /run/devops-initial-build.lock bash -c 'systemctl disable --now jenkins && test \"$(systemctl show -p ActiveState --value jenkins)\" = inactive'"
+    commands         = "timeout 600 cloud-init status --wait && flock -w 600 /run/devops-initial-build.lock bash -c 'systemctl disable --now jenkins && systemctl stop amazon-cloudwatch-agent && test \"$(systemctl show -p ActiveState --value jenkins)\" = inactive'"
     executionTimeout = "1500"
   }
 
