@@ -22,6 +22,7 @@ SCRIPTS=(
     "docker.sh"
     "jenkins.sh"
     "awscli.sh"
+    "install-ec2-logging.sh"
     "kubectl.sh"
     "helm.sh"
     "kustomize.sh"
