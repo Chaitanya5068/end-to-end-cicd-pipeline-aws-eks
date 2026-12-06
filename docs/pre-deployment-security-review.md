@@ -11,9 +11,9 @@ End-to-End CI/CD Pipeline on AWS EKS
 - No inbound rules in the Jenkins security group module.
 - Jenkins IMDSv2 enforcement.
 - Encrypted Jenkins EBS volume.
-- S3 Terraform backend encryption and versioning.
+- Separate protected legacy state bootstrap; root deployment state must be securely preserved.
 - S3 public access blocking.
-- Native Terraform state locking.
+- State locking for the configured legacy S3 backend.
 - ECR immutable image tags.
 - ECR scan-on-push configuration.
 - Non-root application container.
@@ -36,19 +36,7 @@ dedicated secret scanner or Git history audit.
 
 ## EC2 Capacity
 
-The initial architecture uses:
-
-- One t3.xlarge Jenkins server: 4 vCPUs.
-- Two t3.medium EKS workers: 4 vCPUs.
-
-Initial capacity: 8 vCPUs.
-
-Maximum configured capacity: 12 vCPUs.
-
-Recommended regional quota: 16 vCPUs.
-
-Existing workloads and replacement operations must
-also be considered before provisioning.
+The automated root stack chooses eligible x86_64 instances for Jenkins (at least 8 GiB RAM), two EKS workers and one private bootstrap host (each at least 4 GiB RAM). Each has at least two vCPUs; the preflight calculates required vCPUs from the actual selected types. Existing workloads and replacements require additional capacity review. Free Tier eligibility does not guarantee free operation.
 
 ## Cost Management
 

@@ -41,46 +41,9 @@ Prometheus
 Node Exporter and Kube State Metrics provide
 additional infrastructure metrics to Prometheus.
 
-## Prerequisites
-
-- AWS EKS cluster provisioned using Terraform.
-- Worker nodes in Ready state.
-- AWS Load Balancer Controller installed.
-- Metrics Server installed.
-- devops namespace created.
-- Administrator Kubernetes context.
-- Helm, kubectl, curl and Python 3 available.
-- Network connectivity to the private EKS API.
-
-Jenkins must not be granted permanent cluster-admin
-permissions for monitoring installation.
-
-Verify the intended AWS account, region and Kubernetes
-context before executing installation or cleanup.
-
 ## Installation
 
-From an authorized Bash environment:
-
-    bash scripts/install-monitoring.sh
-
-The installation script performs:
-
-1. Kubernetes context and permission checks.
-2. Monitoring namespace creation.
-3. Helm repository configuration.
-4. Pinned Helm chart validation.
-5. Monitoring stack installation.
-6. Monitoring CRD verification.
-7. ServiceMonitor installation.
-8. Grafana dashboard provisioning.
-9. Custom PrometheusRule installation.
-
-Install monitoring before running the first application
-deployment if desired.
-
-ApplicationUnavailable may fire until the Java
-application is successfully deployed.
+The root deployment automatically installs monitoring from the private bootstrap host after EKS add-ons are ready. The installer validates cluster identity, creates the namespace and Grafana secret, validates the pinned Helm chart, installs monitoring and applies the custom resources. Jenkins does not need cluster administrator access.
 
 ## Application Metrics
 
@@ -159,55 +122,13 @@ alerts to Alertmanager.
 External email, SNS and Slack notifications are not
 configured in this demonstration environment.
 
-## Accessing Monitoring Services
+## Accessing monitoring services
 
-Monitoring services use private ClusterIP services.
-
-Run these commands from an authorized Kubernetes
-administration environment.
-
-### Grafana
-
-    kubectl port-forward -n monitoring service/monitoring-grafana 3000:80 --address 127.0.0.1
-
-Open:
-
-    http://localhost:3000
-
-Default username:
-
-    admin
-
-Retrieve the generated password securely from the
-Grafana Kubernetes Secret.
-
-Do not commit or share the password.
-
-### Prometheus
-
-    kubectl port-forward -n monitoring service/monitoring-kube-prometheus-prometheus 9090:9090 --address 127.0.0.1
-
-Open:
-
-    http://localhost:9090
-
-### Alertmanager
-
-    kubectl port-forward -n monitoring service/monitoring-kube-prometheus-alertmanager 9093:9093 --address 127.0.0.1
-
-Open:
-
-    http://localhost:9093
-
-If these commands run on a remote EC2 instance,
-an additional secure tunnel is required to access
-the interfaces from a local browser.
+Grafana, Prometheus and Alertmanager remain private ClusterIP services. AWS console Session Manager provides a browser shell on the bootstrap host, not direct dashboard browser access. See [AWS console access](secure-browser-access.md). Never expose credentials or public monitoring ports.
 
 ## Runtime Verification
 
-After successful application deployment:
-
-    bash scripts/verify-monitoring.sh
+The root deployment automatically verifies monitoring after application deployment. From the bootstrap host, use the deployed script and its correct cluster environment for troubleshooting.
 
 The verification script checks:
 
@@ -224,9 +145,7 @@ availability must also be checked through the UI.
 
 ## Load Testing
 
-Run the application load test:
-
-    bash scripts/load-test.sh 300 10
+The optional load-test script requires an authorized cloud-side checkout and the verified EKS context; it is not part of automatic bootstrap. Do not run load tests during destruction preparation.
 
 Observe application throughput, CPU utilization,
 response latency and HPA behavior.
@@ -257,24 +176,13 @@ remain recoverable from Git.
 - No monitoring Ingress resources.
 - Private Kubernetes API endpoint.
 - Administrator-controlled installation.
-- Localhost-only port forwarding.
+- Private administration through the bootstrap host.
 - Grafana anonymous authentication disabled.
 - Credentials excluded from Git.
 
 ## Cleanup
 
-Verify the target Kubernetes context first.
-
-    bash scripts/uninstall-monitoring.sh --confirm
-
-This removes the custom monitoring resources and
-uninstalls the monitoring Helm release.
-
-The monitoring namespace and shared monitoring CRDs
-are intentionally retained.
-
-The Java application and EKS infrastructure are not
-removed by this script.
+Use the [safe destruction procedure](safe-destruction.md). The monitoring uninstaller requires explicit confirmation and verifies the cluster before removing custom resources and the Helm release. It retains the namespace and shared CRDs; the full preparation workflow then removes the dedicated namespace.
 
 ## Offline Validation Results
 
@@ -299,74 +207,11 @@ validation but has not yet been deployed to AWS EKS.
 
 Live scrape targets, metric availability, alert
 evaluation, dashboard provisioning, resource scheduling
-and autoscaling must be verified during Phase 14.
+and autoscaling require live verification.
 
-The current demonstration uses two t3.medium workers,
+The root deployment selects two eligible worker instances,
 single-replica monitoring components and temporary storage.
 
 Production environments require additional capacity
 planning, persistent storage, high availability,
 notification routing and access controls.
-
-## Phase 14A.7 Pre-deployment Hardening
-
-### Secure EKS Connectivity
-
-All monitoring lifecycle scripts invoke
-scripts/verify-eks-context.sh before live Kubernetes operations.
-
-The guard checks cluster status, private-only connectivity,
-certificate authority identity, endpoint identity,
-TLS server hostname and API reachability.
-
-Direct private connectivity and the SSM tunnel
-on local port 16443 are supported.
-
-### Helm Installation Reliability
-
-The kube-prometheus-stack chart is pinned to 94.4.1.
-
-The same downloaded chart archive is used for
-Helm linting and installation.
-
-### Monitoring Service Discovery
-
-| Service | Port |
-|---|---|
-| monitoring-grafana | 80 |
-| monitoring-kube-prometheus-prometheus | 9090 |
-| monitoring-kube-prometheus-alertmanager | 9093 |
-
-Verification checks exact service names, ClusterIP
-service types and expected ports.
-
-### Offline Validation
-
-- 12 Grafana dashboard panels.
-- 16 PromQL expressions.
-- 10 custom alert rules.
-- Dashboard ConfigMap consistency.
-- ServiceMonitor selector and port validation.
-- Helm lint and template validation.
-- Prometheus rule syntax validation.
-- Private monitoring service configuration.
-
-### Cleanup Safety
-
-Monitoring removal requires explicit --confirm approval.
-
-The EKS context guard runs before resource deletion.
-
-The namespace and shared CRDs are retained.
-
-### Runtime Limitations
-
-Prometheus uses ephemeral storage with 24-hour
-retention and a 1GB retention size.
-
-Worker-node scheduling capacity, EKS connectivity,
-scrape health and alert evaluation require live testing.
-
-External Alertmanager notification delivery is not configured.
-
-Offline validation does not guarantee runtime compatibility.
