@@ -13,12 +13,6 @@ export KUBECONFIG=/root/.kube/config
 mkdir -p /opt/eks-bootstrap /root/.kube
 chmod 700 /root/.kube
 cd /opt/eks-bootstrap
-%{ for path, content in files ~}
-mkdir -p "$(dirname '${path}')"
-base64 -d > '${path}' <<'FILE_EOF'
-${content}
-FILE_EOF
-%{ endfor ~}
 if systemctl cat amazon-ssm-agent.service >/dev/null 2>&1; then
     systemctl enable --now amazon-ssm-agent
 else
@@ -26,7 +20,16 @@ else
 fi
 apt-get update
 apt-get install -y curl unzip ca-certificates
-for script in awscli kubectl helm; do
+# Install AWS CLI before retrieving private assets.
+curl --fail --silent --show-error --retry 5 --max-time 300 https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/bootstrap-awscli.zip
+unzip -q /tmp/bootstrap-awscli.zip -d /tmp/bootstrap-awscli
+/tmp/bootstrap-awscli/aws/install
+%{ for path, asset in assets ~}
+mkdir -p "$(dirname '${path}')"
+aws s3 cp 's3://${bucket}/${asset.key}' '${path}' --only-show-errors
+printf '%s  %s\n' '${asset.sha256}' '${path}' | sha256sum -c -
+%{ endfor ~}
+for script in kubectl helm; do
     bash "scripts/$script.sh"
 done
 aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER"
