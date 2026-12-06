@@ -17,7 +17,7 @@ jvars = dict(scripts={k: encode(v.replace(b"\r\n", b"\n")) for k,v in files.item
 paths = set()
 for pattern in re.findall(r'fileset\(path.module, "([^"]+)"\)', eks):
     paths.update(str(p.relative_to(root)) for p in root.glob(pattern) if p.is_file())
-paths.update(re.findall(r'"((?:scripts|kubernetes)/[^"]+\.(?:sh|yaml))"', eks))
+paths.update(p for p in re.findall(r'"((?:scripts|kubernetes)/[^"]+\.(?:sh|yaml))"', eks) if "*" not in p)
 evars = dict(region="us-east-1", cluster=config["eks_cluster_name"], vpc="vpc-0123456789abcdef0", alb_role="arn:aws:iam::"+"0"*12+":role/devops-abcdef123456-alb", fluent_role="arn:aws:iam::"+"0"*12+":role/devops-abcdef123456-fluent-bit", bucket=config["logs_bucket_name"], log_group="/devops-abcdef123456/application", chart="0.48.10", files={p: encode((root/p).read_bytes()) for p in sorted(paths)})
 import tempfile
 import gzip
