@@ -1,0 +1,5 @@
+# Private EKS orchestration
+
+The root stack provisions a dedicated private EC2 bootstrap host with its own EKS cluster administrator access entry. Jenkins retains namespace access. The host installs tools and runs the existing ALB controller, Metrics Server, namespace, RBAC and Fluent Bit installers. Fluent Bit event collection is configured; chart version and event RBAC must be tested. The quota preflight includes three worker-sized instances (two nodes and one bootstrap host) plus Jenkins.
+
+The bootstrap success marker is written only after add-on and Fluent Bit rollout checks. EC2 creation does not wait for cloud-init: Terraform readiness gating is still pending. The host retains cluster administrator access for future monitoring and cleanup orchestration; restrict SSM access and do not run untrusted code on it. No live deployment has been performed. Verify chart compatibility, event delivery, compressed user-data size, SSM readiness and resource capacity before deployment. The extra instance incurs costs and uses regional quota.
