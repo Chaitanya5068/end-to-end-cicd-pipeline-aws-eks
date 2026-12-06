@@ -16,7 +16,31 @@ variable "log_retention_days" {
 }
 
 variable "enable_infrastructure" {
-  description = "Enable core infrastructure; leave disabled until orchestration and preflight are implemented"
+  description = "Explicit opt-in to unfinished core infrastructure integration testing"
   type        = bool
   default     = false
+}
+
+variable "require_free_tier_eligible" {
+  description = "Require EC2 Free Tier eligibility metadata; does not guarantee free usage"
+  type        = bool
+  default     = true
+}
+
+variable "jenkins_candidates" {
+  description = "Ordered Standard On-Demand x86 instance candidates"
+  type        = list(string)
+  default     = ["m7i-flex.large", "t3.large"]
+}
+
+variable "worker_candidates" {
+  description = "Ordered Standard On-Demand x86 worker candidates"
+  type        = list(string)
+  default     = ["c7i-flex.large", "t3.medium"]
+}
+
+variable "eks_cluster_version" {
+  description = "EKS Kubernetes version"
+  type        = string
+  default     = "1.36"
 }
