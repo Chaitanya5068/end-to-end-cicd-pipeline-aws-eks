@@ -34,6 +34,31 @@ if not api("/api/authentication/validate", password).get("valid"):
     api("/api/users/change_password", "admin", {"login":"admin","previousPassword":"admin","password":password})
 if not api("/api/authentication/validate", password).get("valid"):
     raise SystemExit("SonarQube authentication failed")
+# The dedicated server uses an explicit gate for code quality and security.
+gate_name = "DevOps Quality Gate"
+gates = api("/api/qualitygates/list", password)["qualitygates"]
+if not any(g["name"] == gate_name for g in gates):
+    api("/api/qualitygates/create", password, {"name":gate_name})
+gate_query = "/api/qualitygates/show?" + urllib.parse.urlencode({"name":gate_name})
+expected = {
+    "new_reliability_rating": ("GT", "1"),
+    "new_security_rating": ("GT", "1"),
+    "new_maintainability_rating": ("GT", "1"),
+    "new_security_hotspots_reviewed": ("LT", "100"),
+}
+conditions = api(gate_query, password).get("conditions", [])
+for condition in conditions:
+    metric = condition["metric"]
+    if metric not in expected or (condition["op"], str(condition["error"])) != expected[metric]:
+        api("/api/qualitygates/delete_condition", password, {"id":condition["id"]})
+conditions = api(gate_query, password).get("conditions", [])
+for metric, (op, threshold) in expected.items():
+    if not any(c["metric"] == metric for c in conditions):
+        api("/api/qualitygates/create_condition", password, {"gateName":gate_name,"metric":metric,"op":op,"error":threshold})
+actual = {c["metric"]:(c["op"],str(c["error"])) for c in api(gate_query, password)["conditions"]}
+if actual != expected:
+    raise SystemExit("SonarQube quality gate configuration mismatch")
+api("/api/qualitygates/set_as_default", password, {"name":gate_name})
 token = root/"sonar-token"
 if not token.exists():
     token.write_text(api("/api/user_tokens/generate", password, {"name":"devops-jenkins"})["token"])
