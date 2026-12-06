@@ -239,3 +239,11 @@ output "required_vcpus" {
 output "regional_vcpu_quota" {
   value = data.aws_servicequotas_service_quota.ec2.value
 }
+
+output "fluent_bit_role_arn" {
+  value = aws_iam_role.fluent_bit.arn
+}
+
+output "application_log_group" {
+  value = aws_cloudwatch_log_group.runtime["application"].name
+}
