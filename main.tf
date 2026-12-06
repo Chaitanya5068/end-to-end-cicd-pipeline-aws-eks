@@ -81,11 +81,15 @@ module "jenkins" {
 
   iam_instance_profile_name = module.iam.jenkins_instance_profile_name
 
+  logs_bucket_name = module.logging.bucket_name
+  ec2_log_group    = aws_cloudwatch_log_group.runtime["ec2"].name
+
   scripts_directory = "${path.module}/scripts"
 
   depends_on = [
     module.vpc,
-    module.iam
+    module.iam,
+    aws_iam_role_policy.jenkins_archive
   ]
 }
 
