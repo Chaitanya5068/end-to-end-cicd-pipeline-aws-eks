@@ -86,20 +86,19 @@ resource "aws_instance" "bootstrap" {
   vpc_security_group_ids      = [aws_security_group.bootstrap.id]
   iam_instance_profile        = aws_iam_instance_profile.bootstrap.name
   user_data_replace_on_change = true
-  user_data_base64            = base64gzip(templatefile("${path.module}/terraform/bootstrap-eks.sh.tftpl", {
-    region      = var.aws_region
-    cluster     = module.eks.cluster_name
-    vpc         = module.vpc.vpc_id
-    alb_role    = module.eks_addons.alb_controller_role_arn
-    fluent_role = aws_iam_role.fluent_bit.arn
-    bucket      = module.logging.bucket_name
-    log_group   = aws_cloudwatch_log_group.runtime["application"].name
-    chart       = var.fluent_bit_chart_version
-    files       = { for p in concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), ["kubernetes/namespace.yaml", "scripts/awscli.sh", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-logging.sh"]) : p => filebase64("${path.module}/${p}") }
-  }))
+  user_data_base64            = local.bootstrap_user_data
+
 
   metadata_options {
-    http_tokens = "required"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.bootstrap_user_data_size <= 16384
+      error_message = "Compressed bootstrap user data exceeds EC2 16 KiB limit."
+    }
   }
 
   root_block_device {
@@ -129,4 +128,19 @@ variable "fluent_bit_chart_version" {
 
 output "bootstrap_instance_id" {
   value = aws_instance.bootstrap.id
+}
+
+locals {
+  bootstrap_user_data = base64gzip(templatefile("${path.module}/terraform/bootstrap-eks.sh.tftpl", {
+      region      = var.aws_region
+      cluster     = module.eks.cluster_name
+      vpc         = module.vpc.vpc_id
+      alb_role    = module.eks_addons.alb_controller_role_arn
+      fluent_role = aws_iam_role.fluent_bit.arn
+      bucket      = module.logging.bucket_name
+      log_group   = aws_cloudwatch_log_group.runtime["application"].name
+      chart       = var.fluent_bit_chart_version
+      files       = { for p in concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), ["kubernetes/namespace.yaml", "scripts/awscli.sh", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-logging.sh"]) : p => filebase64("${path.module}/${p}") }
+    }))
+  bootstrap_user_data_size = length(local.bootstrap_user_data) * 3 / 4 - length(regexall("=", local.bootstrap_user_data))
 }
