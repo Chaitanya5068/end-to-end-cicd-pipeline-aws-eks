@@ -25,8 +25,8 @@ data "aws_ec2_instance_type_offerings" "zones" {
 }
 
 locals {
-  availability_zones = slice(sort(data.aws_availability_zones.available.names), 0, min(2, length(data.aws_availability_zones.available.names)))
-  candidates         = distinct(concat(var.jenkins_candidates, var.worker_candidates))
+  availability_zones  = slice(sort(data.aws_availability_zones.available.names), 0, min(2, length(data.aws_availability_zones.available.names)))
+  candidates          = distinct(concat(var.jenkins_candidates, var.worker_candidates))
   eligible_candidates = [
     for name in local.candidates : name
     if (!var.require_free_tier_eligible || contains(data.aws_ec2_instance_types.eligible.instance_types, name)) &&
@@ -52,8 +52,8 @@ locals {
       data.aws_ec2_instance_type.candidate[name].default_vcpus >= 2 &&
     contains(data.aws_ec2_instance_type.candidate[name].supported_architectures, "x86_64"), false)
   ]
-  jenkins_type = try(local.jenkins_compatible[0], null)
-  worker_type  = try(local.worker_compatible[0], null)
+  jenkins_type   = try(local.jenkins_compatible[0], null)
+  worker_type    = try(local.worker_compatible[0], null)
   required_vcpus = try(
     data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
     2 * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0
