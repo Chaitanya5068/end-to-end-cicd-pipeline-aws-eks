@@ -1,5 +1,5 @@
 pipeline {
-    agent any
+    agent { label 'built-in' }
 
     options {
         disableConcurrentBuilds()
@@ -12,17 +12,7 @@ pipeline {
         pollSCM('H/5 * * * *')
     }
 
-    parameters {
-        string(name: 'TARGET_EKS_CLUSTER', defaultValue: 'devops-eks-cluster', description: 'Terraform EKS cluster output')
-        string(name: 'TARGET_ECR_REPOSITORY', defaultValue: 'devops-java-app', description: 'Terraform ECR repository name')
-    }
-
     environment {
-        AWS_REGION = 'us-east-1'
-        AWS_DEFAULT_REGION = 'us-east-1'
-        EKS_CLUSTER = "${params.TARGET_EKS_CLUSTER}"
-        ECR_REPOSITORY = "${params.TARGET_ECR_REPOSITORY}"
-        NAMESPACE = 'devops'
         MAVEN_OPTS = '-Xmx512m'
         SONAR_SCANNER_JAVA_OPTS = '-Xmx512m'
         APP_NAME = 'devops-java-app'
@@ -36,6 +26,15 @@ pipeline {
                 checkout scm
 
                 script {
+                    def targets = sh(script: """python3 -c 'import json,re; c=json.load(open("/etc/devops/deployment.json")); keys=["aws_region","eks_cluster_name","ecr_repository_name","application_namespace"]; patterns=["[a-z]{2}-[a-z]+-[0-9]+","[A-Za-z0-9][A-Za-z0-9_-]{0,99}","[a-z0-9][a-z0-9._/-]{1,255}","[a-z0-9]([-a-z0-9]*[a-z0-9])?"]; assert all(re.fullmatch(p,c[k]) for k,p in zip(keys,patterns)), "Invalid deployment configuration"; print(" ".join(c[k] for k in keys))'""", returnStdout: true).trim().split(' ')
+                    if (targets.size() != 4) {
+                        error('Invalid Terraform deployment configuration')
+                    }
+                    env.AWS_REGION = targets[0]
+                    env.AWS_DEFAULT_REGION = targets[0]
+                    env.EKS_CLUSTER = targets[1]
+                    env.ECR_REPOSITORY = targets[2]
+                    env.NAMESPACE = targets[3]
                     env.PREVIOUS_REVISION = ''
                     env.PREVIOUS_IMAGE = ''
 
