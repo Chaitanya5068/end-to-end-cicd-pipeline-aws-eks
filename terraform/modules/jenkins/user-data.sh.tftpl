@@ -10,6 +10,12 @@ export DEBIAN_FRONTEND=noninteractive
 SCRIPT_DIR="/opt/devops/scripts"
 
 mkdir -p "$SCRIPT_DIR"
+install -d -m 0755 /etc/devops
+base64 --decode > /etc/devops/deployment.json <<'DEVOPS_CONFIG_EOF'
+${deployment_config}
+DEVOPS_CONFIG_EOF
+chown root:root /etc/devops/deployment.json
+chmod 0644 /etc/devops/deployment.json
 
 %{ for filename, content in scripts ~}
 base64 --decode > "$SCRIPT_DIR/${filename}" <<'DEVOPS_SCRIPT_EOF'
