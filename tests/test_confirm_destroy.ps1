@@ -13,6 +13,7 @@ param([switch]$DeleteArchive)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $env:TF_VAR_expected_account_id = '0' * 12
+Remove-Item Env:TF_VAR_aws_access_key,Env:TF_VAR_aws_secret_key -ErrorAction SilentlyContinue
 $global:DevOpsFixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixture.json') -Raw | ConvertFrom-Json
 $global:DevOpsPrompts = 0
 $global:DevOpsTestRoot = $PSScriptRoot
@@ -27,12 +28,23 @@ function global:terraform {
                 $global:DevOpsFixture.plan | ConvertTo-Json -Depth 30 -Compress
             } else { throw 'Unexpected show arguments' }
         }
-        'apply' { Set-Content -LiteralPath (Join-Path $global:DevOpsTestRoot 'applied') -Value 'mock only' }
+        'apply' {
+            if ($args.Count -ne 3 -or $args[1] -ne '-input=false' -or
+                $env:TF_VAR_aws_access_key -ne 'fixture-access' -or $env:TF_VAR_aws_secret_key -ne 'fixture-secret') {
+                throw 'Mock apply did not receive ephemeral credentials through environment.'
+            }
+            Set-Content -LiteralPath (Join-Path $global:DevOpsTestRoot 'applied') -Value 'mock only'
+        }
         default { throw "Unexpected Terraform mock command: $($args[0])" }
     }
 }
 function global:Read-Host {
-    param([string]$Prompt)
+    param([string]$Prompt, [switch]$AsSecureString)
+    if ($AsSecureString) {
+        if ($Prompt -eq 'AWS access key ID') { return (ConvertTo-SecureString 'fixture-access' -AsPlainText -Force) }
+        if ($Prompt -eq 'AWS secret access key') { return (ConvertTo-SecureString 'fixture-secret' -AsPlainText -Force) }
+        throw 'Unexpected secure prompt'
+    }
     $global:DevOpsPrompts++
     if ($global:DevOpsPrompts -eq 1) { return 'VERIFIED' }
     if ($global:DevOpsFixture.tamper) {
@@ -42,6 +54,7 @@ function global:Read-Host {
 }
 try {
     & (Join-Path $PSScriptRoot 'scripts/confirm-destroy.ps1') -PlanPath (Join-Path $PSScriptRoot 'destroy.tfplan') -DeleteArchive:$DeleteArchive
+    if ($env:TF_VAR_aws_access_key -or $env:TF_VAR_aws_secret_key) { throw 'Runtime credential cleanup failed' }
     Write-Output "GUARD_ACCEPTED prompts=$global:DevOpsPrompts"
     exit 0
 } catch {

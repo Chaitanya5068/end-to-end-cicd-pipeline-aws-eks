@@ -81,6 +81,6 @@ The pipeline verifies the public application response before declaring its build
 
 ## Trust boundaries
 
-Jenkins uses its EC2 role for ECR and namespace-scoped EKS access. The bootstrap host has cluster administration privileges; restrict Session Manager access. Jenkins Docker membership is root-equivalent. The local operator supplies AWS credentials at runtime, never via Git or EC2 user data. EKS controller IAM uses IRSA. Generated administrative secrets stay on encrypted EC2 storage or in Kubernetes secrets.
+Jenkins uses its EC2 role for ECR and namespace-scoped EKS access. The bootstrap host has cluster administration privileges; restrict Session Manager access. Jenkins Docker membership is root-equivalent. The local operator supplies sensitive ephemeral AWS provider credentials at runtime, never via Git or EC2 user data. EKS controller IAM uses IRSA. Generated administrative secrets stay on encrypted EC2 storage or in Kubernetes secrets.
 
 This is a demonstration architecture, not a production HA/security certification. See [security review](pre-deployment-security-review.md), [monitoring](monitoring-setup.md) and [logging](centralized-logging.md).

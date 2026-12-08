@@ -25,7 +25,7 @@ End-to-End CI/CD Pipeline on AWS EKS
 
 ## Credential Handling
 
-AWS credentials must not be committed to Git.
+AWS credentials must not be committed to Git. The automated root uses sensitive, ephemeral provider inputs, excluded from Terraform state and saved plans. Native CLI prompts can echo input; use private terminal sessions or the masked environment input in the deployment guide. Never use real keys as command-line arguments.
 
 Terraform state, local backend configuration, private
 keys, kubeconfig and Docker credentials remain ignored.

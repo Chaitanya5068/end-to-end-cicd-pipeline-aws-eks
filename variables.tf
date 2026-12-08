@@ -1,3 +1,30 @@
+# Runtime-only provider credentials: never use these in resources or outputs.
+variable "aws_access_key" {
+  description = "AWS IAM user access key ID (runtime only)"
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.aws_access_key)) > 0 && var.aws_access_key == trimspace(var.aws_access_key)
+    error_message = "Supply a nonempty AWS access key ID without surrounding whitespace."
+  }
+}
+
+variable "aws_secret_key" {
+  description = "AWS IAM user secret access key (runtime only)"
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.aws_secret_key)) > 0 && var.aws_secret_key == trimspace(var.aws_secret_key)
+    error_message = "Supply a nonempty AWS secret access key without surrounding whitespace."
+  }
+}
+
 variable "aws_region" {
   description = "AWS deployment region"
   type        = string
@@ -21,9 +48,9 @@ variable "log_retention_days" {
 }
 
 variable "enable_infrastructure" {
-  description = "Explicit opt-in to unfinished core infrastructure integration testing"
+  description = "Explicitly authorize the AWS integration plan; enter true only after reviewing account, quota and costs"
   type        = bool
-  default     = false
+  nullable    = false
 }
 
 variable "require_free_tier_eligible" {

@@ -1,6 +1,6 @@
 # Automated root deployment runbook
 
-**Phase 12 remains on hold.** The following is a future integration-test procedure, not authorization to provision resources. No live results have been recorded.
+**Controlled integration test:** Review CI, account, costs and the actual plan before authorizing apply. No live results have been recorded.
 
 ## Before deployment
 
@@ -16,9 +16,11 @@
 
 | Terraform input | Value or default |
 |---|---|
+| aws_access_key | Required, sensitive, ephemeral IAM user access key ID |
+| aws_secret_key | Required, sensitive, ephemeral IAM user secret access key |
 | expected_account_id | Required; intended 12-digit account, supplied locally |
 | aws_region | us-east-1 |
-| enable_infrastructure | false; explicit opt-in required for integration test |
+| enable_infrastructure | Required; enter true only for an authorized integration test |
 | repository_branch | feature/fully-automated-devops-platform |
 | eks_cluster_version | 1.36 |
 | require_free_tier_eligible | true |
@@ -28,49 +30,40 @@
 | prepare_destroy | false for deployment |
 | delete_log_archive | false for deployment |
 
-Do not commit variable values containing account-specific data. Do not use root credentials or credentials belonging to another account. Supply the authorized access key and secret as environment variables in a dedicated PowerShell process. Do not paste keys into commands, screenshots, transcripts or chat.
+Do not use root credentials. Credentials are required root input variables marked sensitive and ephemeral, referenced only by the AWS provider. Terraform omits these values from saved plans and state. Native CLI prompts may echo input; use a private terminal without screen sharing, transcripts or debug logging. Never supply real keys via command-line -var arguments, Git, .tfvars files or chat.
 
-Example runtime setup (only after the hold is lifted):
+## Simple interactive deployment
 
-```powershell
-$ErrorActionPreference = 'Stop'
-$env:TF_VAR_expected_account_id = Read-Host 'Intended AWS account ID'
-if ($env:TF_VAR_expected_account_id -notmatch '^[0-9]{12}$') { throw 'Invalid account ID' }
-Remove-Item Env:AWS_PROFILE,Env:AWS_DEFAULT_PROFILE,Env:AWS_SESSION_TOKEN,Env:AWS_SECURITY_TOKEN -ErrorAction SilentlyContinue
-$env:AWS_CONFIG_FILE = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-$env:AWS_SHARED_CREDENTIALS_FILE = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-$env:AWS_EC2_METADATA_DISABLED = 'true'
-$env:AWS_REGION = 'us-east-1'
-$env:AWS_DEFAULT_REGION = 'us-east-1'
-$env:AWS_ACCESS_KEY_ID = [System.Net.NetworkCredential]::new('', (Read-Host 'Access key ID' -AsSecureString)).Password
-$env:AWS_SECRET_ACCESS_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Secret access key' -AsSecureString)).Password
-```
-
-These credentials remain available to the current process and its children; do not share that session. Terraform checks the expected account with the AWS provider. No account identifier or key is embedded in this example.
-
-## Review the plan
-
-From the intended root checkout:
+From the reviewed repository root, run:
 
 ```powershell
-git status --short
-git rev-parse HEAD
-terraform init -input=false
-if ($LASTEXITCODE -ne 0) { throw 'Terraform init failed' }
+terraform init
 terraform validate
-if ($LASTEXITCODE -ne 0) { throw 'Terraform validate failed' }
-terraform plan -input=false -var="enable_infrastructure=true" -var="prepare_destroy=false" -var="delete_log_archive=false" -out=deployment.tfplan
-if ($LASTEXITCODE -ne 0) { throw 'Terraform plan failed' }
-terraform show deployment.tfplan
+terraform plan
 ```
 
-Inspect the actual plan for account, region, selected instances, public exposure, resource creation, changes to existing infrastructure and cost. Do not apply a plan that contains unexpected changes. A conservative quota check may reject a re-plan of an existing deployment; do not bypass it. Keep the generated provider lock file with the reviewed checkout. Treat saved plans and state as sensitive.
+Enter the IAM access key ID, secret access key, intended 12-digit AWS account ID and true for enable_infrastructure when prompted. The provider checks that the authenticated account matches the intended account. Required inputs are prompted when they have not already been supplied. Clear stale AWS session tokens or conflicting Terraform variable overrides if using long-lived IAM user keys.
 
-Only after explicit approval of the saved plan, run **separately**:
+Review the complete plan, selected instance types, quota, costs, resource changes and public exposure. A conservative quota check may reject a re-plan of an existing deployment; do not bypass it. Preserve the generated provider lock file with the reviewed checkout.
+
+Only after review, run:
 
 ```powershell
-terraform apply deployment.tfplan
+terraform apply
 ```
+
+Supply the requested inputs again, review the newly generated plan and type yes only if it is correct. A plain apply creates a new plan; it is not an application of the earlier preview.
+
+## Optional saved-plan and masked credential input
+
+For a precise reviewed saved plan, supply the same required inputs with terraform plan -out=deployment.tfplan, then review with terraform show deployment.tfplan. Ephemeral credentials are not stored in the plan and must be supplied again at apply. Supply them using masked PowerShell prompts if native prompts are unsuitable:
+
+```powershell
+$env:TF_VAR_aws_access_key = [System.Net.NetworkCredential]::new('', (Read-Host 'AWS access key ID' -AsSecureString)).Password
+$env:TF_VAR_aws_secret_key = [System.Net.NetworkCredential]::new('', (Read-Host 'AWS secret access key' -AsSecureString)).Password
+```
+
+With these environment variables set, Terraform uses them for both planning and applying. Run terraform apply deployment.tfplan only after explicit approval of the saved plan. Saved-plan mode does not ask for the usual yes confirmation. Treat the plan and state as sensitive even though the ephemeral credentials are excluded. Environment variables remain available to the current process and child processes; close the session or clear them after use. Use the guarded procedure for destruction, never a raw destroy.
 
 An interrupted or failed apply can leave billable resources. Preserve state, inspect the AWS console and follow the [troubleshooting](troubleshooting.md) and [safe destruction](safe-destruction.md) guides. Do not re-clone, reset state or repeatedly apply without checking the proposed changes.
 
@@ -83,7 +76,7 @@ Follow the [safe destruction](safe-destruction.md) procedure when testing ends. 
 Close the dedicated PowerShell process when finished, or clear the temporary credential and configuration environment variables:
 
 ```powershell
-Remove-Item Env:AWS_ACCESS_KEY_ID,Env:AWS_SECRET_ACCESS_KEY,Env:AWS_SESSION_TOKEN,Env:AWS_SECURITY_TOKEN,Env:AWS_CONFIG_FILE,Env:AWS_SHARED_CREDENTIALS_FILE,Env:AWS_EC2_METADATA_DISABLED,Env:AWS_REGION,Env:AWS_DEFAULT_REGION,Env:TF_VAR_expected_account_id -ErrorAction SilentlyContinue
+Remove-Item Env:TF_VAR_aws_access_key,Env:TF_VAR_aws_secret_key,Env:TF_VAR_expected_account_id,Env:TF_VAR_enable_infrastructure -ErrorAction SilentlyContinue
 ```
 
 Clearing local variables does not revoke AWS keys. Revoke or rotate disposable credentials through authorized account administration when no longer needed.

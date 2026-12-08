@@ -2,7 +2,7 @@
 
 A portfolio DevOps platform that automates AWS infrastructure provisioning, Java application delivery, security checks, Kubernetes deployment, monitoring and controlled cleanup.
 
-**Status:** Implementation and offline CI validation complete through Phase 11. Phase 12 (live AWS deployment and destruction) is on hold. The operational guides are prepared for the future authorized integration test, not evidence of a successful deployment.
+**Status:** Implementation and offline CI validation complete through Phase 11. Phase 12 (live AWS deployment and destruction) is pending successful controlled integration testing. The operational guides are prepared for the future authorized integration test, not evidence of a successful deployment.
 
 ## Architecture
 
@@ -76,7 +76,7 @@ The public demonstration uses HTTP. Administrative services and Actuator endpoin
 
 The current deployment workflow requires only Git, Terraform, PowerShell and a browser locally. The cloud hosts install the other tools. Optional local application development with Java 21 and Maven is separate from infrastructure deployment.
 
-The Terraform provider requires an explicitly supplied expected account ID. Credentials, account-specific variable values, Terraform state and plans must never be committed. Root state is local by default; the legacy remote backend is separate. Preserve the deployed checkout, dependency lock, variables and state securely.
+The Terraform provider requires runtime sensitive, ephemeral AWS credential variables and an explicitly supplied expected account ID. The root also requires explicit integration opt-in. Run terraform init, terraform validate, terraform plan, then review and authorize terraform apply; see the deployment runbook for secure input, saved plans and cleanup. Credentials, account-specific variable values, Terraform state and plans must never be committed. Root state is local by default; the legacy remote backend is separate. Preserve the deployed checkout, dependency lock, variables and state securely.
 
 After an authorized successful deployment, Terraform outputs provide the application URL, instance identifiers and AWS console links. Administration uses the AWS Systems Manager browser shell, not public Jenkins or Grafana ports. Free Tier eligibility does not guarantee free operation.
 
