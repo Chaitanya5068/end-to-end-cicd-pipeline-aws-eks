@@ -98,6 +98,8 @@ resource "terraform_data" "preflight" {
   input = data.aws_caller_identity.current.account_id
 
   lifecycle {
+    ignore_changes = [input]
+
     precondition {
       condition     = length(local.availability_zones) == 2
       error_message = "Two availability zones are required."

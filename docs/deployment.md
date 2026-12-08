@@ -18,7 +18,7 @@
 |---|---|
 | aws_access_key | Required, sensitive, ephemeral IAM user access key ID |
 | aws_secret_key | Required, sensitive, ephemeral IAM user secret access key |
-| expected_account_id | Required; intended 12-digit account, supplied locally |
+| expected_account_id | Optional independent account restriction (null by default); use for saved-plan deployment |
 | aws_region | us-east-1 |
 | enable_infrastructure | Required; enter true only for an authorized integration test |
 | repository_branch | feature/fully-automated-devops-platform |
@@ -42,7 +42,7 @@ terraform validate
 terraform plan
 ```
 
-Enter the IAM access key ID, secret access key, intended 12-digit AWS account ID and true for enable_infrastructure when prompted. The provider checks that the authenticated account matches the intended account. Required inputs are prompted when they have not already been supplied. Clear stale AWS session tokens or conflicting Terraform variable overrides if using long-lived IAM user keys.
+Enter the IAM access key ID, secret access key and true for enable_infrastructure when prompted. Terraform discovers the account automatically; check the expected_account_id output in the plan before approval. No independent account restriction is active unless the optional variable is set. Existing state is checked against the original account. Required inputs are prompted when they have not already been supplied. Clear stale AWS session tokens or conflicting Terraform variable overrides if using long-lived IAM user keys.
 
 Review the complete plan, selected instance types, quota, costs, resource changes and public exposure. A conservative quota check may reject a re-plan of an existing deployment; do not bypass it. Preserve the generated provider lock file with the reviewed checkout.
 
@@ -56,7 +56,7 @@ Supply the requested inputs again, review the newly generated plan and type yes 
 
 ## Optional saved-plan and masked credential input
 
-For a precise reviewed saved plan, supply the same required inputs with terraform plan -out=deployment.tfplan, then review with terraform show deployment.tfplan. Ephemeral credentials are not stored in the plan and must be supplied again at apply. Supply them using masked PowerShell prompts if native prompts are unsuitable:
+For a precise reviewed saved plan, first identify the intended account from the interactive plan, then set the optional TF_VAR_expected_account_id to that verified 12-digit account before running terraform plan -out=deployment.tfplan. This pins the provider account for saved-plan apply even if ephemeral credentials change. Review with terraform show deployment.tfplan. Do not apply an unpinned saved deployment plan. Ephemeral credentials are not stored in the plan and must be supplied again at apply. Supply them using masked PowerShell prompts if native prompts are unsuitable:
 
 ```powershell
 $env:TF_VAR_aws_access_key = [System.Net.NetworkCredential]::new('', (Read-Host 'AWS access key ID' -AsSecureString)).Password

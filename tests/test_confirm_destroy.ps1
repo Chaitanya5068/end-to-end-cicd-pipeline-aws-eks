@@ -12,7 +12,9 @@ $wrapper = @'
 param([switch]$DeleteArchive)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$env:TF_VAR_expected_account_id = '0' * 12
+Remove-Item Env:AWS_SESSION_TOKEN,Env:AWS_SECURITY_TOKEN,Env:AWS_ENDPOINT_URL,Env:AWS_ENDPOINT_URL_STS -ErrorAction SilentlyContinue
+$env:AWS_ACCESS_KEY_ID = 'prior-access'
+$env:AWS_SECRET_ACCESS_KEY = 'prior-secret'
 Remove-Item Env:TF_VAR_aws_access_key,Env:TF_VAR_aws_secret_key -ErrorAction SilentlyContinue
 $global:DevOpsFixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixture.json') -Raw | ConvertFrom-Json
 $global:DevOpsPrompts = 0
@@ -38,6 +40,14 @@ function global:terraform {
         default { throw "Unexpected Terraform mock command: $($args[0])" }
     }
 }
+function global:aws {
+    if ($args[0] -ne 'sts' -or $args[1] -ne 'get-caller-identity' -or
+        $env:AWS_ACCESS_KEY_ID -ne 'fixture-access' -or $env:AWS_SECRET_ACCESS_KEY -ne 'fixture-secret') {
+        throw 'Unexpected AWS identity request.'
+    }
+    $global:LASTEXITCODE = 0
+    $global:DevOpsFixture.authenticated_account
+}
 function global:Read-Host {
     param([string]$Prompt, [switch]$AsSecureString)
     if ($AsSecureString) {
@@ -55,6 +65,7 @@ function global:Read-Host {
 try {
     & (Join-Path $PSScriptRoot 'scripts/confirm-destroy.ps1') -PlanPath (Join-Path $PSScriptRoot 'destroy.tfplan') -DeleteArchive:$DeleteArchive
     if ($env:TF_VAR_aws_access_key -or $env:TF_VAR_aws_secret_key) { throw 'Runtime credential cleanup failed' }
+    if ($env:AWS_ACCESS_KEY_ID -ne 'prior-access' -or $env:AWS_SECRET_ACCESS_KEY -ne 'prior-secret') { throw 'AWS credential restoration failed' }
     Write-Output "GUARD_ACCEPTED prompts=$global:DevOpsPrompts"
     exit 0
 } catch {
@@ -76,9 +87,10 @@ function New-Fixture {
     $fixture = @{
         current = $current
         tamper = $false
+        authenticated_account = $account
         plan = @{
             applyable=$true; complete=$true; errored=$false
-            variables=@{expected_account_id=@{value=$account};prepare_destroy=@{value=$true};delete_log_archive=@{value=$true}}
+            variables=@{expected_account_id=@{value=$null};aws_region=@{value='us-east-1'};prepare_destroy=@{value=$true};delete_log_archive=@{value=$true}}
             prior_state=@{values=@{outputs=$current;root_module=@{
                 resources=@(@{address='random_id.deployment';mode='managed';values=@{}})
                 child_modules=@(@{resources=@(@{address='module.logging.aws_s3_bucket.logs';mode='managed';values=@{bucket='fixture-project-logs';force_destroy=$true}})})
@@ -130,6 +142,9 @@ try {
     $fixture = New-Fixture
     $fixture.plan.variables.expected_account_id.value = '1' * 12
     Invoke-Fixture 'wrong account' $fixture 'Account mismatch'
+    $fixture = New-Fixture
+    $fixture.authenticated_account = '1' * 12
+    Invoke-Fixture 'wrong authenticated account' $fixture 'Authenticated account mismatch'
     $fixture = New-Fixture
     $fixture.plan.variables.delete_log_archive.value = $false
     Invoke-Fixture 'archive state disagrees with approval' $fixture 'Archive force_destroy' -NoArchive

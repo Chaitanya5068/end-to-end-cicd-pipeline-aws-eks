@@ -95,11 +95,12 @@ variable "delete_log_archive" {
 }
 
 variable "expected_account_id" {
-  description = "Explicit AWS account ID supplied at runtime; never commit account-specific values"
+  description = "Optional independent account restriction; required for saved-plan deployment, not interactive deployment"
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^[0-9]{12}$", var.expected_account_id))
+    condition     = var.expected_account_id == null || can(regex("^[0-9]{12}$", var.expected_account_id))
     error_message = "Supply the intended 12-digit AWS account ID."
   }
 }

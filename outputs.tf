@@ -254,8 +254,13 @@ output "aws_console_urls" {
 }
 
 output "expected_account_id" {
-  description = "Authorized deployment account used by the provider"
-  value       = var.expected_account_id
+  description = "Authenticated deployment account (automatically discovered; retained for state compatibility)"
+  value       = data.aws_caller_identity.current.account_id
+
+  precondition {
+    condition     = terraform_data.preflight.output == data.aws_caller_identity.current.account_id
+    error_message = "Authenticated AWS account differs from the original deployment account. Use the original account and state."
+  }
 }
 
 output "repository_branch" {

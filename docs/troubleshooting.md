@@ -8,7 +8,7 @@ Keep the original state and checkout. Record the failing resource or pipeline st
 
 | Symptom | Inspect | Response |
 |---|---|---|
-| Provider account mismatch | Intended account and runtime credentials | Correct the credentials or intended account; do not remove the restriction |
+| Provider account mismatch | Intended account and runtime credentials | Use credentials for the original deployment account; if the optional account restriction is set, verify it before retrying |
 | Preflight rejects EC2 capacity | Instance offerings, eligibility and current quota usage | Review account restrictions and capacity; do not bypass checks |
 | EKS version or add-on rejected | EKS console and compatible versions | Review supported versions and test changes in CI |
 | EC2 exists but SSM not online | Instance profile, SSM agent, outbound routing and instance health | Correct connectivity or permissions before retry |
