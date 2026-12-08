@@ -32,6 +32,7 @@ resource "terraform_data" "probe" {
             env = {k: v for k, v in os.environ.items() if not k.startswith(("TF_VAR_", "TF_CLI_ARGS", "TF_LOG"))}
             env.pop("TF_DATA_DIR", None)
             env.update(TF_IN_AUTOMATION="1",
+                       TF_VAR_aws_region="us-east-1",
                        TF_VAR_enable_infrastructure="true",
                        TF_VAR_aws_access_key="fixture-access-marker",
                        TF_VAR_aws_secret_key="fixture-secret-marker")

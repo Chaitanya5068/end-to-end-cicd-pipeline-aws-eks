@@ -1,10 +1,19 @@
-# Runtime-only provider credentials: never use these in resources or outputs.
+# Required interactive inputs. Credentials are never persisted in plans or state.
+variable "aws_region" {
+  type     = string
+  nullable = false
+
+  validation {
+    condition     = can(regex("^[a-z]{2}-[a-z]+-[0-9]+$", var.aws_region))
+    error_message = "Use a valid commercial AWS region name."
+  }
+}
+
 variable "aws_access_key" {
-  description = "AWS IAM user access key ID (runtime only)"
-  type        = string
-  sensitive   = true
-  ephemeral   = true
-  nullable    = false
+  type      = string
+  sensitive = true
+  ephemeral = true
+  nullable  = false
 
   validation {
     condition     = length(trimspace(var.aws_access_key)) > 0 && var.aws_access_key == trimspace(var.aws_access_key)
@@ -13,26 +22,14 @@ variable "aws_access_key" {
 }
 
 variable "aws_secret_key" {
-  description = "AWS IAM user secret access key (runtime only)"
-  type        = string
-  sensitive   = true
-  ephemeral   = true
-  nullable    = false
+  type      = string
+  sensitive = true
+  ephemeral = true
+  nullable  = false
 
   validation {
     condition     = length(trimspace(var.aws_secret_key)) > 0 && var.aws_secret_key == trimspace(var.aws_secret_key)
     error_message = "Supply a nonempty AWS secret access key without surrounding whitespace."
-  }
-}
-
-variable "aws_region" {
-  description = "AWS deployment region"
-  type        = string
-  default     = "us-east-1"
-
-  validation {
-    condition     = can(regex("^[a-z]{2}-[a-z]+-[0-9]+$", var.aws_region))
-    error_message = "Use a valid commercial AWS region name."
   }
 }
 

@@ -19,7 +19,7 @@
 | aws_access_key | Required, sensitive, ephemeral IAM user access key ID |
 | aws_secret_key | Required, sensitive, ephemeral IAM user secret access key |
 | expected_account_id | Optional independent account restriction (null by default); use for saved-plan deployment |
-| aws_region | us-east-1 |
+| aws_region | Required; enter us-east-1 for the first integration test |
 | enable_infrastructure | Required; enter true only for an authorized integration test |
 | repository_branch | feature/fully-automated-devops-platform |
 | eks_cluster_version | 1.36 |
@@ -42,7 +42,7 @@ terraform validate
 terraform plan
 ```
 
-Enter the IAM access key ID, secret access key and true for enable_infrastructure when prompted. Terraform discovers the account automatically; check the expected_account_id output in the plan before approval. No independent account restriction is active unless the optional variable is set. Existing state is checked against the original account. Required inputs are prompted when they have not already been supplied. Clear stale AWS session tokens or conflicting Terraform variable overrides if using long-lived IAM user keys.
+Enter us-east-1 for aws_region, the IAM access key ID, secret access key and true for enable_infrastructure when prompted. Terraform discovers the account automatically; check the expected_account_id output in the plan before approval. No independent account restriction is active unless the optional variable is set. Existing state is checked against the original account. Required inputs are prompted when they have not already been supplied. Clear stale AWS session tokens or conflicting Terraform variable overrides if using long-lived IAM user keys.
 
 Review the complete plan, selected instance types, quota, costs, resource changes and public exposure. A conservative quota check may reject a re-plan of an existing deployment; do not bypass it. Preserve the generated provider lock file with the reviewed checkout.
 
