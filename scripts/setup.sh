@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "=========================================="
 echo " End-to-End CI/CD Pipeline on AWS EKS"
-echo " Region: us-east-1"
+echo " Region: $(python3 -c 'import json; print(json.load(open(\"/etc/devops/deployment.json\"))[\"aws_region\"])')"
 echo " Automated DevOps Environment Setup"
 echo "=========================================="
 
@@ -21,7 +21,6 @@ SCRIPTS=(
     "git.sh"
     "docker.sh"
     "jenkins.sh"
-    "awscli.sh"
     "install-ec2-logging.sh"
     "kubectl.sh"
     "helm.sh"

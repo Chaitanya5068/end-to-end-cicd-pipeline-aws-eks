@@ -24,7 +24,7 @@ class DestroyPreparationTests(unittest.TestCase):
         (self.root / "scripts/aws-sdk.py").write_text(
             "import os,sys\n"
             "if sys.argv[1] == 'eks-field': print('vpc-123')\n"
-            "elif sys.argv[1] == 'vpc-load-balancers': print('[\\"remaining\\"]' if os.environ['SCENARIO'] == 'lb_remaining' else '[]')\n"
+            "elif sys.argv[1] == 'vpc-load-balancers': print('[\"remaining\"]' if os.environ['SCENARIO'] == 'lb_remaining' else '[]')\n"
             "else: sys.exit(1)\n"
         )
         self.mock("kubectl", """echo "$*" >> "$CALLS"

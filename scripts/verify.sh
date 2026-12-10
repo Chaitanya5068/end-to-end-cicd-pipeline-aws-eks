@@ -7,7 +7,7 @@ java -version
 mvn -version
 git --version
 docker --version
-aws --version
+python3 -c 'import boto3; print(boto3.__version__)'
 kubectl version --client
 helm version --short
 kustomize version
@@ -29,10 +29,9 @@ sudo -u jenkins docker info --format '{{.ServerVersion}}'
 
 echo "===== Jenkins AWS Authentication ====="
 
-sudo -u jenkins -H aws sts get-caller-identity \
-    --region us-east-1 \
-    --query Arn \
-    --output text
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+region=$(python3 -c 'import json; print(json.load(open("/etc/devops/deployment.json"))["aws_region"])')
+sudo -u jenkins -H python3 "$script_dir/aws-sdk.py" --region "$region" identity Arn
 
 echo "===== SSM Agent ====="
 
@@ -138,9 +137,9 @@ if not plugins:
 PY
 bucket=$(python3 -c 'import json; print(json.load(open("/etc/devops/deployment.json")).get("logs_bucket_name",""))')
 if [[ -n "$bucket" ]]; then
-    prefix="s3://$bucket/infrastructure/ec2/dependencies/$(date -u +%Y%m%dT%H%M%SZ)"
+    prefix="infrastructure/ec2/dependencies/$(date -u +%Y%m%dT%H%M%SZ)"
     for name in packages.txt jenkins-plugins.txt jenkins-plugin-sha256.txt; do
-        aws s3 cp "$inventory/$name" "$prefix/$name" --only-show-errors
+        python3 "$script_dir/aws-sdk.py" --region "$region" upload "$inventory/$name" "$bucket" "$prefix/$name"
     done
 fi
 echo "Dependency inventory recorded."
