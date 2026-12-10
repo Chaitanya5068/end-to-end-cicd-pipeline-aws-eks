@@ -70,12 +70,19 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
 
 data "aws_caller_identity" "current" {}
 
+data "aws_partition" "current" {}
+
+locals {
+  # Keep the policy document independent of bucket-only updates such as force_destroy.
+  logs_bucket_arn = "arn:${data.aws_partition.current.partition}:s3:::${var.bucket_name}"
+}
+
 data "aws_iam_policy_document" "logs" {
   statement {
     sid     = "AllowALBAccessLogs"
     actions = ["s3:PutObject"]
     resources = [
-      "${aws_s3_bucket.logs.arn}/infrastructure/alb/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
+      "${local.logs_bucket_arn}/infrastructure/alb/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
     ]
 
     principals {
@@ -88,7 +95,7 @@ data "aws_iam_policy_document" "logs" {
     sid     = "AllowFlowLogDelivery"
     actions = ["s3:PutObject"]
     resources = [
-      "${aws_s3_bucket.logs.arn}/infrastructure/vpc/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
+      "${local.logs_bucket_arn}/infrastructure/vpc/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
     ]
 
     principals {
@@ -112,7 +119,7 @@ data "aws_iam_policy_document" "logs" {
   statement {
     sid       = "AllowFlowLogAclCheck"
     actions   = ["s3:GetBucketAcl"]
-    resources = [aws_s3_bucket.logs.arn]
+    resources = [local.logs_bucket_arn]
 
     principals {
       type        = "Service"
@@ -131,8 +138,8 @@ data "aws_iam_policy_document" "logs" {
     effect  = "Deny"
     actions = ["s3:*"]
     resources = [
-      aws_s3_bucket.logs.arn,
-      "${aws_s3_bucket.logs.arn}/*"
+      local.logs_bucket_arn,
+      "${local.logs_bucket_arn}/*"
     ]
 
     principals {
