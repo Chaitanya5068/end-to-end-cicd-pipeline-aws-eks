@@ -66,18 +66,18 @@ pipeline {
                     java -version
                     mvn -version
                     docker version
-                    aws --version
+                    python3 -c 'import boto3; print(boto3.__version__)'
                     kubectl version --client
                     kustomize version
                     trivy --version
                     python3 --version
 
-                    aws sts get-caller-identity
+                    python3 scripts/aws-sdk.py identity Arn
                 '''
 
                 script {
                     env.AWS_ACCOUNT_ID = sh(
-                        script: 'aws sts get-caller-identity --query Account --output text',
+                        script: 'python3 scripts/aws-sdk.py identity Account',
                         returnStdout: true
                     ).trim()
 
@@ -184,18 +184,14 @@ pipeline {
                 sh '''#!/bin/bash
                     set -euo pipefail
 
-                    aws ecr get-login-password \
-                        --region "$AWS_REGION" |
+                    python3 scripts/aws-sdk.py ecr-password "$ECR_REGISTRY" |
                     docker login \
                         --username AWS \
                         --password-stdin "$ECR_REGISTRY"
 
                     docker push "$IMAGE_URI"
 
-                    aws ecr describe-images \
-                        --repository-name "$ECR_REPOSITORY" \
-                        --image-ids imageTag="$IMAGE_TAG" \
-                        --region "$AWS_REGION"
+                    python3 scripts/aws-sdk.py ecr-image "$ECR_REPOSITORY" "$IMAGE_TAG"
                 '''
             }
         }

@@ -13,7 +13,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 sudo apt-get update
 sudo apt-get install -y \
-    curl wget unzip ca-certificates gnupg python3
+    curl wget unzip ca-certificates gnupg python3 python3-boto3
 
 SCRIPTS=(
     "java.sh"
