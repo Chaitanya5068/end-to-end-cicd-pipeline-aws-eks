@@ -4,7 +4,7 @@ resource "aws_security_group" "cluster" {
   vpc_id      = var.vpc_id
 
   tags = {
-    Name = "${var.name_prefix}-eks-cluster-sg"
+    Name = "sg-eks"
   }
 }
 
@@ -18,4 +18,8 @@ resource "aws_vpc_security_group_ingress_rule" "jenkins_api" {
   ip_protocol = "tcp"
   from_port   = 443
   to_port     = 443
+
+  tags = {
+    Name = "rule-jenkins-eks-api"
+  }
 }

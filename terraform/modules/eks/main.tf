@@ -3,7 +3,7 @@ resource "aws_cloudwatch_log_group" "eks" {
   retention_in_days = var.log_retention_days
 
   tags = {
-    Name = "${var.cluster_name}-logs"
+    Name = "cw-eks"
   }
 }
 
@@ -55,7 +55,7 @@ resource "aws_eks_cluster" "main" {
   ]
 
   tags = {
-    Name = var.cluster_name
+    Name = "eks-devops"
     Role = "KubernetesControlPlane"
   }
 }

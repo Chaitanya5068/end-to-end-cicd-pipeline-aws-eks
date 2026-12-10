@@ -29,6 +29,10 @@ resource "aws_eks_addon" "vpc_cni" {
   depends_on = [
     aws_iam_role_policy_attachment.vpc_cni
   ]
+
+  tags = {
+    Name = "addon-vpc-cni"
+  }
 }
 
 resource "aws_eks_addon" "coredns" {
@@ -42,6 +46,10 @@ resource "aws_eks_addon" "coredns" {
   depends_on = [
     aws_eks_node_group.main
   ]
+
+  tags = {
+    Name = "addon-coredns"
+  }
 }
 
 resource "aws_eks_addon" "kube_proxy" {
@@ -51,4 +59,8 @@ resource "aws_eks_addon" "kube_proxy" {
 
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "PRESERVE"
+
+  tags = {
+    Name = "addon-kube-proxy"
+  }
 }

@@ -5,12 +5,20 @@ resource "aws_flow_log" "vpc" {
   log_destination      = "${module.logging.bucket_arn}/infrastructure/vpc"
 
   depends_on = [module.logging]
+
+  tags = {
+    Name = "flowlog-vpc"
+  }
 }
 
 resource "aws_cloudwatch_log_group" "runtime" {
   for_each          = toset(["ec2"])
   name              = "/devops/${local.name_prefix}/${each.key}"
   retention_in_days = 7
+
+  tags = {
+    Name = "cw-ec2"
+  }
 }
 
 resource "aws_iam_role_policy" "jenkins_archive" {

@@ -51,7 +51,7 @@ resource "aws_eks_node_group" "main" {
   ]
 
   tags = {
-    Name = var.node_group_name
+    Name = "eks-workers"
     Role = "KubernetesWorkerNode"
   }
 }

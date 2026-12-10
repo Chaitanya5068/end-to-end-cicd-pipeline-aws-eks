@@ -8,7 +8,7 @@ resource "aws_iam_openid_connect_provider" "eks" {
   ]
 
   tags = {
-    Name = "${var.name_prefix}-eks-oidc"
+    Name = "oidc-eks"
   }
 }
 
@@ -62,7 +62,7 @@ resource "aws_iam_role" "vpc_cni" {
   assume_role_policy = data.aws_iam_policy_document.vpc_cni_assume_role.json
 
   tags = {
-    Name = "${var.name_prefix}-eks-vpc-cni-role"
+    Name = "iam-role-vpc-cni"
   }
 }
 
