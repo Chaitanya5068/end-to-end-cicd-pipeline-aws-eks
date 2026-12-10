@@ -147,6 +147,7 @@ pipeline {
 
                     docker build \
                         --pull \
+                        --no-cache \
                         --label "org.opencontainers.image.revision=$GIT_SHA" \
                         --label "org.opencontainers.image.version=$APP_VERSION" \
                         --tag "$IMAGE_URI" \

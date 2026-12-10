@@ -8,3 +8,7 @@ Sources:
 - https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide
 
 The dependency versions above are managed defaults, not a verified resolved image inventory. Maven verification checks application endpoints, Kubernetes health probes, Prometheus metrics and the dashboard. The existing Jenkins Trivy HIGH/CRITICAL exit-code 1 gate remains unchanged. A fresh image scan is mandatory before declaring the findings resolved. Do not add ignores or disable the security gate.
+
+## Live container OS remediation
+
+The December 10 live build at `9ca7310` reported zero HIGH/CRITICAL JAR findings and three HIGH Ubuntu Jammy package findings for CVE-2026-136270 (`libc-bin`, `libc6`, `locales`). The scanner reported installed version `2.35-0ubuntu3.18` and fixed version `2.35-0ubuntu3.19`. The Dockerfile now upgrades available OS packages in a single layer and removes apt lists; Jenkins uses `--pull --no-cache` to refresh the base and package layers. The non-root runtime and strict Trivy gate remain unchanged. This is a proposed remediation until a fresh live scan passes; package availability and future findings may vary. No infrastructure changes are needed for the application-only retry.
