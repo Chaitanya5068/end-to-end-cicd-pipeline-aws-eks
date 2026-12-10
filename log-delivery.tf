@@ -14,7 +14,7 @@ resource "aws_iam_role" "firehose_logs" {
 resource "aws_iam_role_policy" "firehose_logs" {
   count = var.enable_firehose ? 1 : 0
   role  = aws_iam_role.firehose_logs[0].name
-  name = "archive-cloudwatch"
+  name  = "archive-cloudwatch"
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -52,7 +52,7 @@ resource "aws_kinesis_firehose_delivery_stream" "logs" {
 
 resource "aws_iam_role" "cloudwatch_delivery" {
   count = var.enable_firehose ? 1 : 0
-  name = "${local.name_prefix}-cloudwatch-delivery"
+  name  = "${local.name_prefix}-cloudwatch-delivery"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -71,7 +71,7 @@ resource "aws_iam_role" "cloudwatch_delivery" {
 resource "aws_iam_role_policy" "cloudwatch_delivery" {
   count = var.enable_firehose ? 1 : 0
   role  = aws_iam_role.cloudwatch_delivery[0].name
-  name = "send-to-firehose"
+  name  = "send-to-firehose"
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
