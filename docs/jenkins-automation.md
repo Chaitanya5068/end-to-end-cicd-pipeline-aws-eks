@@ -11,3 +11,7 @@ The job remains disabled until EKS and monitoring readiness. Terraform SSM assoc
 ## Initial build recovery
 
 The initial-build runner resumes observation of the last running or successful build rather than submitting a duplicate. A queued build is refused until it starts or is inspected. A failed build remains a failure until the cause is corrected. Only after reviewing the exact failed build and ensuring no other deployment is being scheduled, an authorized operator may use the existing cloud-side lock and run the initial-build script with `--retry-failed BUILD_NUMBER`. This explicit retry checks the latest build number and rejects running, queued or successful builds. Do not run retries during destruction preparation. Inspect SSM execution status before rerunning the readiness association. No live recovery test has been performed.
+
+## SonarQube initialization safeguards
+
+Fresh SonarQube administrator passwords include all required character classes. Bootstrap resolves `host.docker.internal` from the SonarQube container, requires exactly one RFC1918 IPv4 address and explicitly allowlists that address for webhook validation. Webhook validation remains enabled. API failures identify the operation and HTTP status without printing response bodies or credentials. Existing password files are preserved; failed legacy initialization may require operator-led recovery. Live verification of password rotation and webhook delivery remains required.

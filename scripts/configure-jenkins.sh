@@ -9,18 +9,21 @@ import pathlib, secrets
 for name in ("admin", "sonar-admin", "webhook"):
     p = pathlib.Path("/etc/devops/secrets") / name
     if not p.exists():
-        p.write_text(secrets.token_hex(32))
+        p.write_text("Aa1!" + secrets.token_hex(32) if name == "sonar-admin" else secrets.token_hex(32))
 PY
 python3 - <<'PY'
-import json, pathlib, urllib.request, urllib.parse, base64, time
+import json, pathlib, urllib.request, urllib.parse, urllib.error, base64, time, subprocess, ipaddress
 root = pathlib.Path("/etc/devops/secrets")
 base = "http://127.0.0.1:9000"
 password = (root/"sonar-admin").read_text()
 def api(path, password, data=None):
     req = urllib.request.Request(base+path, data=None if data is None else urllib.parse.urlencode(data).encode())
     req.add_header("Authorization", "Basic "+base64.b64encode(("admin:"+password).encode()).decode())
-    with urllib.request.urlopen(req, timeout=20) as response:
-        return json.loads(response.read() or b"{}")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            return json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"SonarQube API {path.split(chr(63))[0]}: HTTP {exc.code}") from None
 for i in range(90):
     try:
         if api("/api/system/status", password).get("status") == "UP":
@@ -62,6 +65,15 @@ api("/api/qualitygates/set_as_default", password, {"name":gate_name})
 token = root/"sonar-token"
 if not token.exists():
     token.write_text(api("/api/user_tokens/generate", password, {"name":"devops-jenkins"})["token"])
+# Restrict webhook access to the actual Docker host gateway.
+gateway = subprocess.check_output(["docker", "exec", "sonarqube", "getent", "ahostsv4", "host.docker.internal"], text=True, timeout=15)
+addresses = {ipaddress.IPv4Address(line.split()[0]) for line in gateway.splitlines() if line.strip()}
+if len(addresses) != 1:
+    raise SystemExit("Ambiguous SonarQube webhook gateway")
+address = addresses.pop()
+if not any(address in ipaddress.IPv4Network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+    raise SystemExit("SonarQube webhook gateway must be private")
+api("/api/settings/set", password, {"key":"sonar.validateWebhooks.allowedAddresses","values":str(address)})
 hooks = api("/api/webhooks/list", password).get("webhooks", [])
 if not any(h["name"] == "devops-jenkins" for h in hooks):
     api("/api/webhooks/create", password, {"name":"devops-jenkins","url":"http://host.docker.internal:8080/sonarqube-webhook/","secret":(root/"webhook").read_text()})
