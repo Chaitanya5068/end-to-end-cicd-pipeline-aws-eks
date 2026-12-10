@@ -1,6 +1,6 @@
 # Troubleshooting runbook
 
-These are code-derived diagnostic paths. Actual runtime errors have not yet been observed for this root stack.
+These are code-derived diagnostic paths. Earlier live attempts encountered monitoring readiness, Trivy and S3 cleanup errors; the updated implementation requires fresh live verification.
 
 ## Start here
 
@@ -20,6 +20,8 @@ Keep the original state and checkout. Record the failing resource or pipeline st
 | ALB does not become healthy | Ingress, TargetGroupBinding, target health, controller logs | Check IAM, subnet tags, S3 logging and service mapping |
 | Monitoring checks fail | Helm release, service readiness, targets and alert rules | Inspect readiness and scheduling before retrying |
 | Destruction preparation fails | SSM execution, ingress finalizers, ALB and storage | Keep controller and cluster available; preserve data |
+| Maven Central HTTP 429 in CI | Dependency download error | Rerun validation; if persistent, review caching and bounded download retries, not application security downgrades |
+| Firehose subscription unsupported | Account subscription and enable_firehose | Keep optional Firehose disabled unless supported |
 | Final destroy fails | Exact Terraform error, state and remaining AWS resources | Stop, diagnose, preserve state; do not bypass guard |
 
 ## Cloud-side inspection
@@ -53,3 +55,7 @@ Review logs locally in the authorized session before sharing any excerpt. Do not
 For Jenkins build recovery, see [Jenkins automation](jenkins-automation.md). A successful marker is not permission to submit another build. Retry a failed build only after the cause is fixed and no other build is queued or running.
 
 For teardown, follow the [guarded two-stage procedure](safe-destruction.md). Do not force-remove Kubernetes finalizers, delete arbitrary AWS resources, remove Terraform state entries, or disable protection to get a green result. Partial deployment failures can require operator-led recovery; the normal full teardown guard is not a universal recovery mechanism.
+
+## Known recovery limitations
+
+Monitoring has a separate failure marker at /var/log/monitoring-bootstrap-failed. Bootstrap failures report their stage and exit code. For BucketNotEmpty, inspect the exact project archive and follow the documented recovery mode; do not run normal apply after partial destruction. The guard may refuse recovery when identity outputs are absent. Preserve state and use operator-led recovery in that case. Do not change the AMI revision or provider lock to force a retry.

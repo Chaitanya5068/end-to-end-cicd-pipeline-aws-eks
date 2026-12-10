@@ -1,6 +1,6 @@
 # Automated root deployment runbook
 
-**Controlled integration test:** Review CI, account, costs and the actual plan before authorizing apply. No live results have been recorded.
+**Controlled integration test:** Review CI, account, costs and the actual plan before authorizing apply. A fresh acceptance run is pending; prior live attempts were not a successful end-to-end validation.
 
 ## Before deployment
 
@@ -27,6 +27,9 @@
 | jenkins_candidates | m7i-flex.large, t3.large |
 | worker_candidates | c7i-flex.large, t3.medium |
 | log_retention_days | 30 |
+| enable_firehose | false; enable only with confirmed account support |
+| additional_update_vcpus | 0; review replacement surge capacity |
+| platform_ami_revision | 0; image refresh requires reviewed replacement |
 | prepare_destroy | false for deployment |
 | delete_log_archive | false for deployment |
 
@@ -34,14 +37,14 @@ Do not use root credentials. Credentials are required root input variables marke
 
 ## Fresh masked prompts (recommended on Windows)
 
-From the repository root, after `terraform init`, run `& .\\scripts\\deploy.ps1 -Action plan` to preview or `& .\\scripts\\deploy.ps1` to apply. This optional wrapper always collects the region and both IAM user keys again, masks key input, refuses automatic root variable/override files and injected CLI flags, and restores its modified environment variables on exit. It does not use AWS CLI. Terraform still reviews the plan and requires the usual approval for apply. It supports the existing dedicated IAM user model, not temporary assumed-role credentials. Do not use transcripts or debug logging. Plain Terraform commands remain supported, but preassigned input variables suppress native prompts.
+From the repository root, after `terraform init`, run `& .\scripts\deploy.ps1 -Action plan` to preview or `& .\scripts\deploy.ps1` to apply. This optional wrapper always collects the region and both IAM user keys again, masks key input, refuses automatic root variable/override files and injected CLI flags, and restores its modified environment variables on exit. It does not use AWS CLI. Terraform still reviews the plan and requires the usual approval for apply. It supports the existing dedicated IAM user model, not temporary assumed-role credentials. Do not use transcripts or debug logging. Plain Terraform commands remain supported, but preassigned input variables suppress native prompts.
 
 ## Simple interactive deployment
 
 From the reviewed repository root, run:
 
 ```powershell
-terraform init
+terraform init -lockfile=readonly
 terraform validate
 terraform plan
 ```

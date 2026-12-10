@@ -11,7 +11,7 @@ flowchart TB
         SSM[Systems Manager]
         ECR[ECR]
         CW[CloudWatch Logs]
-        Firehose[Firehose]
+        Firehose[Optional Firehose]
         S3[Private S3 archive and bootstrap assets]
         subgraph VPC[Two-AZ VPC]
             subgraph Public[Public subnets]
@@ -40,7 +40,8 @@ flowchart TB
         App --> Monitoring
         Jenkins --> CW
         EKS --> CW
-        CW --> Firehose --> S3
+        CW -. Optional subscription .-> Firehose
+        Firehose --> S3
         ALB --> S3
         VPC --> S3
         S3 --> Bootstrap
@@ -62,7 +63,7 @@ The diagram shows logical dependencies and data paths, not physical AWS availabi
 | ECR | Immutable tags, scan on push, encryption, lifecycle retention; force deletion in root stack |
 | Application | Non-root Java 21 container, health probes, rolling updates, HPA and PDB |
 | Monitoring | Private ClusterIP services, temporary storage, custom dashboard and ten alerts |
-| Logging | Private S3 archive, CloudWatch Logs subscriptions via Firehose, VPC and ALB logs |
+| Logging | Private S3 archive, Optional CloudWatch Logs subscriptions via Firehose (disabled by default), VPC and ALB logs, Jenkins report uploads |
 
 Minimum selected capacity is eight vCPUs and 20 GiB combined RAM; configured root volumes total 130 GiB. Actual capacity is selected using EC2 eligibility and offering metadata. Quota headroom is conservative, not a reservation. The current application ConfigMap assumes us-east-1 and dev; other regions require application configuration and compatibility review.
 
@@ -84,3 +85,7 @@ The pipeline verifies the public application response before declaring its build
 Jenkins uses its EC2 role for ECR and namespace-scoped EKS access. The bootstrap host has cluster administration privileges; restrict Session Manager access. Jenkins Docker membership is root-equivalent. The local operator supplies sensitive ephemeral AWS provider credentials at runtime, never via Git or EC2 user data. EKS controller IAM uses IRSA. Generated administrative secrets stay on encrypted EC2 storage or in Kubernetes secrets.
 
 This is a demonstration architecture, not a production HA/security certification. See [security review](pre-deployment-security-review.md), [monitoring](monitoring-setup.md) and [logging](centralized-logging.md).
+
+## Reliability and lifecycle controls
+
+The root retains a selected Ubuntu AMI in Terraform state to reduce unintended image changes; AMI refresh and migration require a reviewed replacement plan. Provider locks pin the root AWS and Random packages and include Linux and Windows checksums. Bootstrap uses bounded package retries, stage-specific failures and host locks. Monitoring must pass before the initial Jenkins build. Read-only Jenkins API retries do not resubmit builds or bypass security gates. Destruction uses separate preparation and destroy-only plan guards; recovery requires the original state and identity. See [safe destruction](safe-destruction.md) for the limitations and authorization requirements.

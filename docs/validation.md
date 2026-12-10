@@ -2,15 +2,15 @@
 
 ## Offline evidence
 
-The implementation baseline [254a8f7](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/commit/254a8f7bcf06e5390aeb51b741a84c06a98a3801) passed [workflow 47688596307](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/47688596307).
+The reviewed dependency-locking baseline [5eb77c4](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/commit/5eb77c4ac41662507041db603168e4b4fdd13a34) passed [workflow 48527298376](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/48527298376). Subsequent commits require their own validation.
 
 | Check | Verified scope |
 |---|---|
-| Terraform | Formatting and validate for root, legacy dev and bootstrap |
+| Terraform | Formatting, read-only provider initialization and validate for all three roots |
 | Removed components | Tracked-reference scan |
 | Bash and PowerShell | Syntax validation |
-| Destruction guard | Nine mocked PowerShell scenarios, including approved full destruction and rejection of partial plans |
-| Python | Initial-build and destruction-preparation tests using simulated dependencies |
+| Destruction guard | 15 final-destruction and 12 preparation scenarios implemented with mocked Terraform and AWS calls |
+| Python | 26 tests at the preceding Jenkins-retry baseline, covering SDK, ephemeral inputs, build and cleanup safeguards |
 | EC2 bootstrap | Compressed payload measurement and rendered Bash syntax |
 | Monitoring | Pinned Helm chart lint and template rendering |
 | Security | Basic tracked credential/account-identifier pattern scan |
@@ -18,7 +18,7 @@ The implementation baseline [254a8f7](https://github.com/Chaitanya5068/end-to-en
 
 CI does not authenticate to AWS, verify a real Terraform plan, install Jenkins, run a live quality gate or provision a cluster. The PowerShell tests use mocks, not real AWS destruction. The credential scan is not a complete secret/history audit. Documentation changes require their own successful workflow before release.
 
-## Phase 12 live acceptance — all pending
+## Fresh live acceptance — all pending
 
 Record the reviewed commit, region, deployment ID and test date privately. Do not record credentials or sensitive state in Git.
 
@@ -37,6 +37,6 @@ Record the reviewed commit, region, deployment ID and test date privately. Do no
 
 No checkbox should be marked as passed on the basis of offline CI alone.
 
-## Phase 13 completion
+## Release decision
 
-Architecture, deployment, troubleshooting, monitoring, security, logging and teardown documentation can be completed offline. Final project evidence, tested dependency pins, measured cost, runtime screenshots and known live issues remain pending until Phase 12. Report observed results, not estimates or claims of production readiness.
+Do not merge into main until the reviewed feature branch has passed CI and the authorized fresh live acceptance run, including cleanup. Record actual evidence and unresolved issues. Before release, review the default Jenkins repository branch and ensure it refers to the intended reviewed source; merging alone does not change that input. No production readiness or measured cost claim is made.

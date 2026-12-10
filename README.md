@@ -2,7 +2,7 @@
 
 A portfolio DevOps platform that automates AWS infrastructure provisioning, Java application delivery, security checks, Kubernetes deployment, monitoring and controlled cleanup.
 
-**Status:** Reliability and security improvements are in progress on the feature branch. A fresh controlled live deployment and destruction test are pending. The operational guides are prepared for the future authorized integration test, not evidence of a successful deployment.
+**Status:** Implementation and offline validation on the feature branch; fresh end-to-end AWS acceptance is pending. Earlier live attempts exposed monitoring, security scan and cleanup issues. The corrective implementation has not yet been verified end to end.
 
 ## Architecture
 
@@ -23,7 +23,7 @@ Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap i
 | Delivery | Git, GitHub, Jenkins, SonarQube, Docker, Trivy |
 | Orchestration | Kubernetes, Helm, Kustomize, Metrics Server |
 | Monitoring | Prometheus, Grafana, Alertmanager, Micrometer |
-| Logging | CloudWatch Logs, CloudWatch Agent, Firehose, S3, VPC Flow Logs |
+| Logging | CloudWatch Logs, CloudWatch Agent, optional Firehose, S3, VPC Flow Logs |
 | Automation | Bash, Python Boto3, PowerShell, GitHub Actions |
 
 ## CI/CD workflow
@@ -40,6 +40,17 @@ flowchart LR
     EKS --> ALB[Public application ALB]
     EKS --> Monitor[Prometheus and Grafana]
 ```
+
+## Project highlights
+
+- Reusable Terraform modules and deployment-specific resource naming.
+- Runtime-only AWS credential inputs, automatic account discovery and quota preflight.
+- Private EKS API, private managed workers and SSM-based administration.
+- Automated installation of Jenkins, Docker, SonarQube, Trivy and Kubernetes tooling.
+- Strict application testing, quality gate and vulnerability scan before ECR publication and deployment.
+- Boto3-based AWS API operations without an AWS CLI dependency in the supported root workflow.
+- Monitoring readiness, bounded retries, failure diagnostics and conditional application rollback.
+- Two-stage guarded teardown and explicit recovery mode for interrupted destruction.
 
 ## Application endpoints
 
@@ -80,6 +91,25 @@ The Terraform provider requires runtime sensitive, ephemeral AWS credential vari
 
 After an authorized successful deployment, Terraform outputs provide the application URL, instance identifiers and AWS console links. Administration uses the AWS Systems Manager browser shell, not public Jenkins or Grafana ports. Free Tier eligibility does not guarantee free operation.
 
+## Quick start (authorized integration test only)
+
+Use a clean checkout of the reviewed feature branch, the original state if one exists, and an authorized AWS account. Review the [deployment runbook](docs/deployment.md) and [security and cost review](docs/pre-deployment-security-review.md) first.
+
+```powershell
+terraform init -lockfile=readonly
+terraform validate
+terraform plan
+terraform apply
+```
+
+The interactive apply prompts for region, runtime credentials and explicit integration opt-in when not supplied already. Review the new plan before approval. Native prompts can echo credentials; the optional masked PowerShell deployment wrapper described in the runbook is safer. No real credentials belong in the repository.
+
+After successful deployment, inspect `terraform output application_url` and the [live acceptance checklist](docs/validation.md). Use the [guarded destruction runbook](docs/safe-destruction.md) after testing, not a raw destroy command.
+
+### Cost and security boundaries
+
+This project uses billable EKS, EC2, EBS, NAT Gateway, ALB, public IPv4, logging and image storage resources. Optional Firehose and data transfer can add charges. Free Tier eligibility does not guarantee free usage. Review current regional pricing, account quota and budget before approval. The single NAT gateway, temporary monitoring storage, HTTP-only application demonstration and privileged bootstrap host are intentional portfolio trade-offs, not production-grade guarantees.
+
 ## Additional guides
 
 - [Security and cost review](docs/pre-deployment-security-review.md)
@@ -95,6 +125,6 @@ After an authorized successful deployment, Terraform outputs provide the applica
 
 ## Validation status
 
-GitHub Actions validates Terraform, bootstrap payloads, automation safeguards, Helm and Maven. See the latest branch workflow for the exact result; CI does not provision AWS resources. See the acceptance checklist for remaining live evidence.
+GitHub Actions validates Terraform with committed provider locks, bootstrap payloads, automation safeguards, Helm and Maven. See the latest branch workflow for the exact result; CI does not provision AWS resources. See the acceptance checklist for remaining live evidence.
 
 No live infrastructure, runtime benchmark, production readiness or verified cost claim is made.
