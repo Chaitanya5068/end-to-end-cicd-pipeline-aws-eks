@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PlanPath,
-    [switch]$DeleteArchive
+    [switch]$DeleteArchive,
+    [switch]$Recovery
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,14 +61,20 @@ function Get-ManagedResources($Module) {
 $managed = @(Get-ManagedResources $plan.prior_state.values.root_module)
 if ($managed.Count -eq 0) { throw 'Saved plan has no managed prior state.' }
 $archive = @($managed | Where-Object { $_.address -eq 'module.logging.aws_s3_bucket.logs' })
-if ($archive.Count -ne 1 -or
-    $archive[0].values.bucket -ne $current.logs_bucket_name.value -or
-    $prior.logs_bucket_name.value -ne $current.logs_bucket_name.value) {
-    throw 'Project archive identity mismatch.'
-}
-if ($archive[0].values.force_destroy -isnot [bool] -or
-    $archive[0].values.force_destroy -ne $DeleteArchive.IsPresent) {
-    throw 'Archive force_destroy in prior state must match explicit approval.'
+if ($archive.Count -eq 0 -and $Recovery) {
+    if ($DeleteArchive.IsPresent) {
+        throw 'Archive already absent from plan state; recovery must omit DeleteArchive.'
+    }
+} else {
+    if ($archive.Count -ne 1 -or
+        $archive[0].values.bucket -ne $current.logs_bucket_name.value -or
+        $prior.logs_bucket_name.value -ne $current.logs_bucket_name.value) {
+        throw 'Project archive identity mismatch.'
+    }
+    if ($archive[0].values.force_destroy -isnot [bool] -or
+        $archive[0].values.force_destroy -ne $DeleteArchive.IsPresent) {
+        throw 'Archive force_destroy in prior state must match explicit approval.'
+    }
 }
 # Independently read the current state, not just the plan's prior state.
 # A targeted plan can omit resources from its view of the deployment.
@@ -107,12 +114,20 @@ foreach ($change in $plan.resource_changes) {
 if (-not $expected.SetEquals($deleted)) {
     throw 'Partial or targeted destruction plan refused: deletion addresses do not match current state.'
 }
-Write-Host "Review the exact SSM preparation association in the AWS console: $prepared"
-Write-Host 'Verify current Success, no resumed builds, and no remaining load balancers or volumes.'
+if ($Recovery) {
+    Write-Host 'Recovery mode: inspect previous successful preparation evidence and the failed destruction.'
+    Write-Host 'Verify no resumed builds, load balancers, volumes or surviving unprepared workloads.'
+    Write-Host 'Remaining managed addresses (state only, not an AWS inventory):'
+    $expected | Sort-Object | ForEach-Object { Write-Host $_ }
+} else {
+    Write-Host "Review the exact SSM preparation association in the AWS console: $prepared"
+    Write-Host 'Verify current Success, no resumed builds, and no remaining load balancers or volumes.'
+}
 if ((Read-Host 'Enter VERIFIED only after checking the AWS console') -cne 'VERIFIED') {
     throw 'Cleanup not verified.'
 }
-if ((Read-Host "Type DESTROY-$id to approve this saved plan") -cne "DESTROY-$id") {
+$approval = if ($Recovery) { "RECOVER-$id" } else { "DESTROY-$id" }
+if ((Read-Host "Type $approval to approve this saved plan") -cne $approval) {
     throw 'Destruction not approved.'
 }
 if ((Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash -ne $planHash) {
