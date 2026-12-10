@@ -1,5 +1,6 @@
 resource "aws_iam_role" "firehose_logs" {
-  name = "${local.name_prefix}-firehose-logs"
+  count = var.enable_firehose ? 1 : 0
+  name  = "${local.name_prefix}-firehose-logs"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -11,7 +12,8 @@ resource "aws_iam_role" "firehose_logs" {
 }
 
 resource "aws_iam_role_policy" "firehose_logs" {
-  role = aws_iam_role.firehose_logs.name
+  count = var.enable_firehose ? 1 : 0
+  role  = aws_iam_role.firehose_logs[0].name
   name = "archive-cloudwatch"
   policy = jsonencode({
     Version = "2012-10-17"
@@ -31,11 +33,12 @@ resource "aws_iam_role_policy" "firehose_logs" {
 }
 
 resource "aws_kinesis_firehose_delivery_stream" "logs" {
+  count       = var.enable_firehose ? 1 : 0
   name        = "${local.name_prefix}-logs"
   destination = "extended_s3"
 
   extended_s3_configuration {
-    role_arn            = aws_iam_role.firehose_logs.arn
+    role_arn            = aws_iam_role.firehose_logs[0].arn
     bucket_arn          = module.logging.bucket_arn
     prefix              = "cloudwatch/!{timestamp:yyyy/MM/dd}/"
     error_output_prefix = "cloudwatch/errors/!{firehose:error-output-type}/"
@@ -48,6 +51,7 @@ resource "aws_kinesis_firehose_delivery_stream" "logs" {
 }
 
 resource "aws_iam_role" "cloudwatch_delivery" {
+  count = var.enable_firehose ? 1 : 0
   name = "${local.name_prefix}-cloudwatch-delivery"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -65,26 +69,53 @@ resource "aws_iam_role" "cloudwatch_delivery" {
 }
 
 resource "aws_iam_role_policy" "cloudwatch_delivery" {
-  role = aws_iam_role.cloudwatch_delivery.name
+  count = var.enable_firehose ? 1 : 0
+  role  = aws_iam_role.cloudwatch_delivery[0].name
   name = "send-to-firehose"
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
       Action   = ["firehose:PutRecord", "firehose:PutRecordBatch"]
-      Resource = aws_kinesis_firehose_delivery_stream.logs.arn
+      Resource = aws_kinesis_firehose_delivery_stream.logs[0].arn
     }]
   })
 }
 
 resource "aws_cloudwatch_log_subscription_filter" "archive" {
-  for_each = toset(["ec2", "eks"])
+  for_each = var.enable_firehose ? toset(["ec2", "eks"]) : toset([])
 
   name            = "central-archive"
   log_group_name  = each.key == "ec2" ? aws_cloudwatch_log_group.runtime["ec2"].name : "/aws/eks/${module.eks.cluster_name}/cluster"
   filter_pattern  = ""
-  destination_arn = aws_kinesis_firehose_delivery_stream.logs.arn
-  role_arn        = aws_iam_role.cloudwatch_delivery.arn
+  destination_arn = aws_kinesis_firehose_delivery_stream.logs[0].arn
+  role_arn        = aws_iam_role.cloudwatch_delivery[0].arn
 
   depends_on = [aws_iam_role_policy.cloudwatch_delivery, module.eks]
+}
+
+# Preserve addresses for deployments created before Firehose was optional.
+moved {
+  from = aws_iam_role.firehose_logs
+  to   = aws_iam_role.firehose_logs[0]
+}
+
+moved {
+  from = aws_iam_role_policy.firehose_logs
+  to   = aws_iam_role_policy.firehose_logs[0]
+}
+
+moved {
+  from = aws_kinesis_firehose_delivery_stream.logs
+  to   = aws_kinesis_firehose_delivery_stream.logs[0]
+}
+
+moved {
+  from = aws_iam_role.cloudwatch_delivery
+  to   = aws_iam_role.cloudwatch_delivery[0]
+}
+
+moved {
+  from = aws_iam_role_policy.cloudwatch_delivery
+  to   = aws_iam_role_policy.cloudwatch_delivery[0]
 }

@@ -112,3 +112,10 @@ variable "repository_branch" {
     error_message = "Supply a literal Git branch name, not a wildcard or expression."
   }
 }
+
+variable "enable_firehose" {
+  description = "Opt in to Firehose CloudWatch log archival only if the AWS account supports it"
+  type        = bool
+  default     = false
+  nullable    = false
+}
