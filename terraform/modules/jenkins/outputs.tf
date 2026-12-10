@@ -20,7 +20,7 @@ output "security_group_id" {
 
 output "ami_id" {
   description = "Ubuntu AMI ID"
-  value       = data.aws_ami.ubuntu.id
+  value       = aws_instance.jenkins.ami
 }
 
 output "user_data_size_bytes" {
