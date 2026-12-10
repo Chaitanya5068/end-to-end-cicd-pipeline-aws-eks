@@ -88,6 +88,11 @@ def main():
     field.add_argument("field", choices=("status", "endpoint", "certificateAuthority.data",
                                          "resourcesVpcConfig.vpcId", "resourcesVpcConfig.endpointPrivateAccess",
                                          "resourcesVpcConfig.endpointPublicAccess"))
+    cleanup = sub.add_parser("vpc-load-balancers")
+    cleanup.add_argument("vpc")
+    parameter = sub.add_parser("put-parameter")
+    parameter.add_argument("name")
+    parameter.add_argument("value")
     args = parser.parse_args()
     if not args.region:
         parser.error("AWS region is required")
@@ -103,6 +108,19 @@ def main():
         for key in args.field.split("."):
             value = value[key]
         print(str(value).lower() if isinstance(value, bool) else value)
+    elif args.operation == "vpc-load-balancers":
+        matches = []
+        for service, operation, key, vpc_key, identifier in (
+            ("elbv2", "describe_load_balancers", "LoadBalancers", "VpcId", "LoadBalancerArn"),
+            ("elbv2", "describe_target_groups", "TargetGroups", "VpcId", "TargetGroupArn"),
+            ("elb", "describe_load_balancers", "LoadBalancerDescriptions", "VPCId", "LoadBalancerName"),
+        ):
+            paginator = session.client(service).get_paginator(operation)
+            for page in paginator.paginate():
+                matches.extend(item[identifier] for item in page[key] if item.get(vpc_key) == args.vpc)
+        print(json.dumps(matches))
+    elif args.operation == "put-parameter":
+        session.client("ssm").put_parameter(Name=args.name, Value=args.value, Type="String", Overwrite=True)
     elif args.operation == "upload":
         if args.source.is_symlink() or not args.source.is_file():
             raise ValueError("Upload source must be a regular non-symlink file")

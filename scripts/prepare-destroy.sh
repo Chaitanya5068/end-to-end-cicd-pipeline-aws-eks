@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 # Do not mutate resources while initialization is still running.
 timeout 600 cloud-init status --wait
 bash scripts/verify-eks-context.sh
-actual_vpc=$(aws eks describe-cluster --region "$AWS_REGION" --name "$EKS_CLUSTER" --query cluster.resourcesVpcConfig.vpcId --output text)
+actual_vpc=$(python3 scripts/aws-sdk.py eks-field "$EKS_CLUSTER" resourcesVpcConfig.vpcId)
 [[ "$actual_vpc" == "$vpc" ]] || { echo "VPC mismatch"; exit 1; }
 # This demo has no persistent storage. Stop for operator review rather than delete data.
 pv=$(kubectl get pv -o name)
@@ -21,10 +21,8 @@ kubectl get svc -A -o json | python3 -c 'import json,sys; assert not any(x["spec
 # Keep the controller and its IAM permissions alive until all cloud resources disappear.
 kubectl -n devops delete ingress devops-java-app-ingress --ignore-not-found=true --wait=true --timeout=600s
 for attempt in $(seq 1 60); do
-    lb=$(aws elbv2 describe-load-balancers --region "$AWS_REGION" --query "LoadBalancers[?VpcId=='$vpc'].LoadBalancerArn" --output json)
-    tg=$(aws elbv2 describe-target-groups --region "$AWS_REGION" --query "TargetGroups[?VpcId=='$vpc'].TargetGroupArn" --output json)
-    classic=$(aws elb describe-load-balancers --region "$AWS_REGION" --query "LoadBalancerDescriptions[?VPCId=='$vpc'].LoadBalancerName" --output json)
-    if python3 -c 'import sys,json; sys.exit(0 if all(json.loads(x)==[] for x in sys.argv[1:]) else 1)' "$lb" "$tg" "$classic"; then
+    remaining=$(python3 scripts/aws-sdk.py vpc-load-balancers "$vpc")
+    if [[ "$remaining" == "[]" ]]; then
         break
     fi
     [[ "$attempt" != 60 ]] || { echo "Load balancers or target groups remain; controller retained"; exit 1; }

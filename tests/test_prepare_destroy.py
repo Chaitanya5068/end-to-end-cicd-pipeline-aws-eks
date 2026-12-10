@@ -21,10 +21,12 @@ class DestroyPreparationTests(unittest.TestCase):
                         CALLS=str(self.root / "calls"), SCENARIO="success")
         self.mock("cloud-init", "exit 0")
         self.mock("sleep", "exit 0")
-        self.mock("aws", """case "$*" in
-  *"describe-cluster"*) echo vpc-123 ;;
-  *) if [[ "$SCENARIO" == lb_remaining ]]; then echo '["remaining"]'; else echo '[]'; fi ;;
-esac""")
+        (self.root / "scripts/aws-sdk.py").write_text(
+            "import os,sys\n"
+            "if sys.argv[1] == 'eks-field': print('vpc-123')\n"
+            "elif sys.argv[1] == 'vpc-load-balancers': print('[\\"remaining\\"]' if os.environ['SCENARIO'] == 'lb_remaining' else '[]')\n"
+            "else: sys.exit(1)\n"
+        )
         self.mock("kubectl", """echo "$*" >> "$CALLS"
 case "$*" in
   "get pv -o name")

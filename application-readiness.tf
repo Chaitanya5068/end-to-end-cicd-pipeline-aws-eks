@@ -46,7 +46,7 @@ resource "aws_ssm_association" "application_ready" {
   }
 
   parameters = {
-    commands         = "cd /opt/eks-bootstrap && export AWS_REGION='${var.aws_region}' EKS_CLUSTER='${module.eks.cluster_name}' KUBECONFIG=/root/.kube/config && /usr/local/bin/kubectl -n devops rollout status deployment/devops-java-app --timeout=300s && bash scripts/verify-monitoring.sh && host=$(kubectl -n devops get ingress devops-java-app-ingress -o jsonpath='{.status.loadBalancer.ingress[0].hostname}') && test -n \"$host\" && aws ssm put-parameter --name /${local.name_prefix}/application-url --type String --value \"http://$host\" --overwrite"
+    commands         = "cd /opt/eks-bootstrap && export AWS_REGION='${var.aws_region}' EKS_CLUSTER='${module.eks.cluster_name}' KUBECONFIG=/root/.kube/config && /usr/local/bin/kubectl -n devops rollout status deployment/devops-java-app --timeout=300s && bash scripts/verify-monitoring.sh && host=$(kubectl -n devops get ingress devops-java-app-ingress -o jsonpath='{.status.loadBalancer.ingress[0].hostname}') && test -n \"$host\" && python3 scripts/aws-sdk.py put-parameter /${local.name_prefix}/application-url \"http://$host\""
     executionTimeout = "2400"
   }
 
