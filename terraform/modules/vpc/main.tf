@@ -20,7 +20,7 @@ resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 
   tags = {
-    Name = "devops-igw"
+    Name = "igw-devops"
   }
 }
 
@@ -37,7 +37,7 @@ resource "aws_subnet" "public" {
   map_public_ip_on_launch = true
 
   tags = {
-    Name                     = "devops-public-subnet-${count.index + 1}"
+    Name                     = "subnet-public-${count.index + 1}"
     "kubernetes.io/role/elb" = "1"
   }
 }
@@ -55,7 +55,7 @@ resource "aws_subnet" "private" {
   map_public_ip_on_launch = false
 
   tags = {
-    Name                              = "devops-private-subnet-${count.index + 1}"
+    Name                              = "subnet-private-${count.index + 1}"
     "kubernetes.io/role/internal-elb" = "1"
   }
 }
@@ -69,7 +69,7 @@ resource "aws_eip" "nat" {
   domain = "vpc"
 
   tags = {
-    Name = "devops-nat-eip"
+    Name = "eip-nat"
   }
 }
 
@@ -88,7 +88,7 @@ resource "aws_nat_gateway" "main" {
   ]
 
   tags = {
-    Name = "devops-nat-gateway"
+    Name = "nat-devops"
   }
 }
 
@@ -100,7 +100,7 @@ resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
 
   tags = {
-    Name = "devops-public-rt"
+    Name = "rt-public"
   }
 }
 
@@ -118,7 +118,7 @@ resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
   tags = {
-    Name = "devops-private-rt"
+    Name = "rt-private"
   }
 }
 

@@ -89,7 +89,7 @@ resource "aws_instance" "jenkins" {
     delete_on_termination = true
 
     tags = {
-      Name = "${var.name_prefix}-jenkins-root-volume"
+      Name = "ebs-jenkins"
     }
   }
 
@@ -118,7 +118,7 @@ resource "aws_instance" "jenkins" {
   }
 
   tags = {
-    Name = "${var.name_prefix}-jenkins-server"
+    Name = "ec2-jenkins"
     Role = "CI-CD"
   }
 }

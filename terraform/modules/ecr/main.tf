@@ -12,7 +12,7 @@ resource "aws_ecr_repository" "main" {
   }
 
   tags = {
-    Name = var.repository_name
+    Name = "ecr-java-app"
     Role = "ContainerRegistry"
   }
 }

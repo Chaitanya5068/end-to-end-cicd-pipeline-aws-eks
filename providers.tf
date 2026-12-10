@@ -6,8 +6,9 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project   = "end-to-end-cicd-pipeline-aws-eks"
-      ManagedBy = "Terraform"
+      Project     = "end-to-end-cicd-pipeline-aws-eks"
+      ManagedBy   = "Terraform"
+      Environment = "dev"
     }
   }
 }

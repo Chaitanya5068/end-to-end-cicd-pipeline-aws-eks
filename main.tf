@@ -37,7 +37,7 @@ module "vpc" {
 
   source = "./terraform/modules/vpc"
 
-  vpc_name             = "${local.name_prefix}-vpc"
+  vpc_name             = "vpc-devops"
   vpc_cidr             = "10.0.0.0/16"
   availability_zones   = local.availability_zones
   public_subnet_cidrs  = ["10.0.1.0/24", "10.0.2.0/24"]

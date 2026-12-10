@@ -18,6 +18,10 @@ resource "aws_iam_role" "bootstrap" {
       Principal = { Service = "ec2.amazonaws.com" }
     }]
   })
+
+  tags = {
+    Name = "iam-role-bootstrap"
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "bootstrap_ssm" {
@@ -49,12 +53,20 @@ resource "aws_iam_role_policy" "bootstrap" {
 resource "aws_iam_instance_profile" "bootstrap" {
   name = "${local.name_prefix}-bootstrap"
   role = aws_iam_role.bootstrap.name
+
+  tags = {
+    Name = "iam-profile-bootstrap"
+  }
 }
 
 resource "aws_eks_access_entry" "bootstrap" {
   cluster_name  = module.eks.cluster_name
   principal_arn = aws_iam_role.bootstrap.arn
   type          = "STANDARD"
+
+  tags = {
+    Name = "eks-access-bootstrap"
+  }
 }
 
 resource "aws_eks_access_policy_association" "bootstrap" {
@@ -70,12 +82,20 @@ resource "aws_eks_access_policy_association" "bootstrap" {
 resource "aws_security_group" "bootstrap" {
   name   = "${local.name_prefix}-bootstrap"
   vpc_id = module.vpc.vpc_id
+
+  tags = {
+    Name = "sg-bootstrap"
+  }
 }
 
 resource "aws_vpc_security_group_egress_rule" "bootstrap" {
   security_group_id = aws_security_group.bootstrap.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
+
+  tags = {
+    Name = "rule-bootstrap-outbound"
+  }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "bootstrap_api" {
@@ -84,6 +104,10 @@ resource "aws_vpc_security_group_ingress_rule" "bootstrap_api" {
   ip_protocol                  = "tcp"
   from_port                    = 443
   to_port                      = 443
+
+  tags = {
+    Name = "rule-bootstrap-eks-api"
+  }
 }
 
 resource "aws_instance" "bootstrap" {
@@ -113,6 +137,10 @@ resource "aws_instance" "bootstrap" {
     volume_type           = "gp3"
     volume_size           = 20
     delete_on_termination = true
+
+    tags = {
+      Name = "ebs-eks-bootstrap"
+    }
   }
 
   depends_on = [
@@ -125,6 +153,10 @@ resource "aws_instance" "bootstrap" {
     module.eks,
     module.vpc
   ]
+
+  tags = {
+    Name = "ec2-eks-bootstrap"
+  }
 }
 
 output "bootstrap_instance_id" {

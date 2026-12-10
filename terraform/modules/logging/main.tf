@@ -1,6 +1,10 @@
 resource "aws_s3_bucket" "logs" {
   bucket        = var.bucket_name
   force_destroy = var.force_destroy
+
+  tags = {
+    Name = "s3-devops-logs"
+  }
 }
 
 resource "aws_s3_bucket_public_access_block" "logs" {
