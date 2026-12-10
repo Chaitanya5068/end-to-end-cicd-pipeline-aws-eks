@@ -48,7 +48,7 @@ terraform plan
 
 Enter us-east-1 for aws_region, the IAM access key ID, secret access key and true for enable_infrastructure when prompted. Terraform discovers the account automatically; check the expected_account_id output in the plan before approval. No independent account restriction is active unless the optional variable is set. Existing state is checked against the original account. Required inputs are prompted when they have not already been supplied. Clear stale AWS session tokens or conflicting Terraform variable overrides if using long-lived IAM user keys.
 
-Review the complete plan, selected instance types, quota, costs, resource changes and public exposure. A conservative quota check may reject a re-plan of an existing deployment; do not bypass it. Preserve the generated provider lock file with the reviewed checkout.
+Review the complete plan, selected instance types, quota, costs, resource changes and public exposure. The quota check credits matching running/pending instances belonging to the deployment (EC2 instance profiles and EKS cluster/node-group tags), capped at the desired count per role. All other active instances remain counted conservatively. Review replacements and EKS rolling updates separately: set additional_update_vcpus to the required temporary surge capacity before planning; the steady-state check cannot infer all replacement actions. Never bypass quota checks. Preserve the generated provider lock file with the reviewed checkout.
 
 Only after review, run:
 

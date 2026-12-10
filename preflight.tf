@@ -92,6 +92,35 @@ data "aws_ec2_instance_type" "active" {
 
 locals {
   active_vcpus = sum(concat([0], [for instance in data.aws_instance.active : data.aws_ec2_instance_type.active[instance.instance_type].default_vcpus]))
+
+  # Read existing capacity without depending on modules guarded by preflight.
+  # Credit only running/pending instances with matching deployment identity and type.
+  # Cap each role separately so surplus instances cannot mask missing capacity.
+  existing_jenkins = length([
+    for instance in data.aws_instance.active : instance.id
+    if contains(["running", "pending"], instance.instance_state) &&
+    instance.instance_type == local.jenkins_type &&
+    instance.iam_instance_profile == "${local.name_prefix}-jenkins-instance-profile"
+  ])
+  existing_bootstrap = length([
+    for instance in data.aws_instance.active : instance.id
+    if contains(["running", "pending"], instance.instance_state) &&
+    instance.instance_type == local.worker_type &&
+    instance.iam_instance_profile == "${local.name_prefix}-bootstrap"
+  ])
+  existing_workers = length([
+    for instance in data.aws_instance.active : instance.id
+    if contains(["running", "pending"], instance.instance_state) &&
+    instance.instance_type == local.worker_type &&
+    lookup(instance.tags, "eks:cluster-name", "") == "${local.name_prefix}-eks" &&
+    lookup(instance.tags, "eks:nodegroup-name", "") == "${local.name_prefix}-workers"
+  ])
+  incremental_vcpus = try(
+    (1 - min(1, local.existing_jenkins)) * data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
+    (3 - min(1, local.existing_bootstrap) - min(2, local.existing_workers)) * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus,
+    local.required_vcpus
+  )
+  projected_vcpus = local.active_vcpus + local.incremental_vcpus + var.additional_update_vcpus
 }
 
 resource "terraform_data" "preflight" {
@@ -109,8 +138,8 @@ resource "terraform_data" "preflight" {
       error_message = "No compatible eligible x86_64 instances found in both selected zones."
     }
     precondition {
-      condition     = var.prepare_destroy || (local.required_vcpus > 0 && data.aws_servicequotas_service_quota.ec2.value >= local.required_vcpus + local.active_vcpus)
-      error_message = "Insufficient conservative regional vCPU headroom for a fresh deployment. Review existing instances and quota; do not bypass the check."
+      condition     = var.prepare_destroy || (local.required_vcpus > 0 && data.aws_servicequotas_service_quota.ec2.value >= local.projected_vcpus)
+      error_message = "Insufficient conservative regional vCPU headroom for missing capacity and requested update reserve. Review existing instances, replacement plans and quota; do not bypass the check."
     }
     precondition {
       condition     = data.aws_ebs_encryption_by_default.current.enabled

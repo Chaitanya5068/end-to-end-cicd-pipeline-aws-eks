@@ -119,3 +119,15 @@ variable "enable_firehose" {
   default     = false
   nullable    = false
 }
+
+variable "additional_update_vcpus" {
+  description = "Extra regional vCPU reserve for reviewed replacements or EKS rolling updates; zero for fresh deployment or unchanged capacity"
+  type        = number
+  default     = 0
+  nullable    = false
+
+  validation {
+    condition     = var.additional_update_vcpus >= 0 && floor(var.additional_update_vcpus) == var.additional_update_vcpus
+    error_message = "Update reserve must be a nonnegative whole number of vCPUs."
+  }
+}
