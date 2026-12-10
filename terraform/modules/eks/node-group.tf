@@ -13,7 +13,10 @@ resource "aws_eks_node_group" "main" {
 
   instance_types = var.node_instance_types
 
-  disk_size = var.node_disk_size
+  launch_template {
+    id      = aws_launch_template.workers.id
+    version = tostring(aws_launch_template.workers.latest_version)
+  }
 
   scaling_config {
     min_size     = var.node_min_size
