@@ -12,3 +12,7 @@ Use the [AWS console Session Manager](secure-browser-access.md) browser shell. I
     sudo systemctl status jenkins
 
 Jenkins Docker access is root-equivalent. Package and plugin compatibility, authenticated readiness and logging require live verification. Instance replacement deletes the root volume; preserve required data first. SonarQube's embedded database is demonstration-only.
+
+## Initialization failure handling
+
+Both cloud-init entry points acquire an exclusive nonblocking host lock before clearing status markers. APT uses bounded download retries, network timeouts and package lock waits. The scripts identify the failing stage without enabling shell tracing. Jenkins setup has a 90-minute overall limit; EKS package installation, cluster tools, add-ons and monitoring phases have separate limits. Successful markers are written only after existing readiness verification succeeds. Monitoring failure is distinct from EKS initialization failure. Do not rerun an entire partially completed bootstrap automatically: inspect the stage and logs using authorized Session Manager access, then perform reviewed recovery. No live failure recovery is yet verified.

@@ -3,13 +3,35 @@ set -euo pipefail
 
 exec > >(tee -a /var/log/devops-bootstrap.log) 2>&1
 
-trap 'touch /var/log/devops-bootstrap-failed' EXIT
+failure_marker=/var/log/devops-bootstrap-failed
+exec 9>/run/devops-bootstrap.lock
+flock -n 9 || { echo "Bootstrap already running"; exit 1; }
+step=initialize
+finish() {
+    status=$?
+    if (( status != 0 )); then
+        echo "Bootstrap failed at $step (exit $status)" >&2
+        touch "$failure_marker"
+    fi
+}
+trap finish EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 rm -f /var/log/devops-bootstrap-failed /var/log/devops-bootstrap-success
 
 echo "Starting DevOps server bootstrap"
+# APT retries individual downloads; do not rerun an entire failed configuration.
+cat > /etc/apt/apt.conf.d/80-devops-retry <<'APT'
+Acquire::Retries "4";
+Acquire::http::Timeout "30";
+Acquire::https::Timeout "30";
+DPkg::Lock::Timeout "180";
+APT
+
 
 export DEBIAN_FRONTEND=noninteractive
 
+step=extract-scripts
 SCRIPT_DIR="/opt/devops/scripts"
 
 mkdir -p "$SCRIPT_DIR"
@@ -32,6 +54,7 @@ chmod 700 "$SCRIPT_DIR"/*.sh
 echo "Installation scripts extracted successfully"
 
 # Ensure the AWS SSM Agent is installed and running
+step=ssm-agent
 if systemctl cat amazon-ssm-agent.service >/dev/null 2>&1; then
 
     systemctl enable --now amazon-ssm-agent
@@ -46,8 +69,8 @@ else
     systemctl enable --now snapd.socket
 
     if ! snap list amazon-ssm-agent >/dev/null 2>&1; then
-        snap wait system seed.loaded
-        snap install amazon-ssm-agent --classic
+        timeout 300 snap wait system seed.loaded
+        timeout 600 snap install amazon-ssm-agent --classic
     fi
 
     snap start --enable amazon-ssm-agent
@@ -56,7 +79,10 @@ fi
 
 echo "Starting automated tool installation"
 
-bash "$SCRIPT_DIR/setup.sh"
+step=tool-installation
+timeout --kill-after=30s 5400 bash "$SCRIPT_DIR/setup.sh"
+step=final-verification
+test -f /etc/devops/secrets/jenkins-ready
 
 touch /var/log/devops-bootstrap-success
 

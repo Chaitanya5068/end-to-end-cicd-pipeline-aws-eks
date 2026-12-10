@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "=========================================="
 echo " End-to-End CI/CD Pipeline on AWS EKS"
-echo " Region: $(python3 -c 'import json; print(json.load(open(\"/etc/devops/deployment.json\"))[\"aws_region\"])')"
+echo " Region: $(python3 -c 'import json; print(json.load(open("/etc/devops/deployment.json"))["aws_region"])')"
 echo " Automated DevOps Environment Setup"
 echo "=========================================="
 
@@ -36,7 +36,13 @@ for script in "${SCRIPTS[@]}"; do
     echo ""
     echo "===== Executing $script ====="
 
-    bash "$SCRIPT_DIR/$script"
+    if bash "$SCRIPT_DIR/$script"; then
+        :
+    else
+        status=$?
+        echo "Installation step failed: $script (exit $status)" >&2
+        exit "$status"
+    fi
 
     echo "===== Completed $script ====="
 
