@@ -19,7 +19,7 @@ Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap i
 | Area | Technologies |
 |---|---|
 | Infrastructure | Terraform, AWS VPC, EC2, IAM, EKS, ECR, ALB, SSM |
-| Application | Java 21, Spring Boot 3.5.8, Maven, JUnit |
+| Application | Java 21, Spring Boot 4.1.3, Maven, JUnit |
 | Delivery | Git, GitHub, Jenkins, SonarQube, Docker, Trivy |
 | Orchestration | Kubernetes, Helm, Kustomize, Metrics Server |
 | Monitoring | Prometheus, Grafana, Alertmanager, Micrometer |
