@@ -9,6 +9,10 @@ resource "aws_iam_role" "firehose_logs" {
       Principal = { Service = "firehose.amazonaws.com" }
     }]
   })
+
+  tags = {
+    Name = "iam-role-firehose"
+  }
 }
 
 resource "aws_iam_role_policy" "firehose_logs" {
@@ -48,6 +52,10 @@ resource "aws_kinesis_firehose_delivery_stream" "logs" {
   }
 
   depends_on = [aws_iam_role_policy.firehose_logs, module.logging]
+
+  tags = {
+    Name = "firehose-logs"
+  }
 }
 
 resource "aws_iam_role" "cloudwatch_delivery" {
@@ -66,6 +74,10 @@ resource "aws_iam_role" "cloudwatch_delivery" {
       }
     }]
   })
+
+  tags = {
+    Name = "iam-role-cloudwatch-delivery"
+  }
 }
 
 resource "aws_iam_role_policy" "cloudwatch_delivery" {

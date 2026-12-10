@@ -31,7 +31,7 @@ resource "aws_iam_role" "jenkins" {
   assume_role_policy = data.aws_iam_policy_document.ec2_assume_role.json
 
   tags = {
-    Name = "${var.name_prefix}-jenkins-role"
+    Name = "iam-role-jenkins"
   }
 }
 
@@ -42,6 +42,10 @@ resource "aws_iam_role" "jenkins" {
 resource "aws_iam_instance_profile" "jenkins" {
   name = "${var.name_prefix}-jenkins-instance-profile"
   role = aws_iam_role.jenkins.name
+
+  tags = {
+    Name = "iam-profile-jenkins"
+  }
 }
 
 # ---------------------------------------
@@ -98,7 +102,7 @@ resource "aws_iam_role" "eks_cluster" {
   assume_role_policy = data.aws_iam_policy_document.eks_assume_role.json
 
   tags = {
-    Name = "${var.name_prefix}-eks-cluster-role"
+    Name = "iam-role-eks-cluster"
   }
 }
 
@@ -121,7 +125,7 @@ resource "aws_iam_role" "eks_node" {
   assume_role_policy = data.aws_iam_policy_document.ec2_assume_role.json
 
   tags = {
-    Name = "${var.name_prefix}-eks-node-role"
+    Name = "iam-role-eks-worker"
   }
 }
 

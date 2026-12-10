@@ -14,6 +14,10 @@ resource "aws_ssm_association" "eks_ready" {
   }
 
   wait_for_success_timeout_seconds = 5100
+
+  tags = {
+    Name = "ssm-eks-ready"
+  }
 }
 
 output "eks_readiness_association_id" {
@@ -37,6 +41,10 @@ resource "aws_ssm_association" "monitoring_ready" {
 
   wait_for_success_timeout_seconds = 4800
   depends_on                       = [aws_ssm_association.eks_ready]
+
+  tags = {
+    Name = "ssm-monitoring-ready"
+  }
 }
 
 output "monitoring_readiness_association_id" {

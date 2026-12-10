@@ -15,6 +15,10 @@ resource "aws_ssm_association" "initial_build" {
 
   wait_for_success_timeout_seconds = 9600
   depends_on                       = [aws_ssm_association.monitoring_ready, module.ecr]
+
+  tags = {
+    Name = "ssm-initial-build"
+  }
 }
 
 resource "aws_ssm_parameter" "application_url" {
@@ -24,6 +28,10 @@ resource "aws_ssm_parameter" "application_url" {
 
   lifecycle {
     ignore_changes = [value]
+  }
+
+  tags = {
+    Name = "ssm-application-url"
   }
 }
 
@@ -44,6 +52,10 @@ resource "aws_ssm_association" "application_ready" {
 
   wait_for_success_timeout_seconds = 2700
   depends_on                       = [aws_ssm_association.initial_build, aws_ssm_parameter.application_url]
+
+  tags = {
+    Name = "ssm-application-ready"
+  }
 }
 
 output "application_readiness_association_id" {

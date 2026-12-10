@@ -29,6 +29,10 @@ resource "aws_ssm_association" "stop_jenkins" {
   }
 
   wait_for_success_timeout_seconds = 1800
+
+  tags = {
+    Name = "ssm-stop-jenkins"
+  }
 }
 
 resource "aws_ssm_association" "prepare_destroy" {
@@ -48,6 +52,10 @@ resource "aws_ssm_association" "prepare_destroy" {
 
   wait_for_success_timeout_seconds = 3900
   depends_on                       = [aws_ssm_association.stop_jenkins, aws_iam_role_policy.bootstrap_cleanup_read]
+
+  tags = {
+    Name = "ssm-prepare-destroy"
+  }
 }
 
 output "destroy_prepared" {
