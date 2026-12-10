@@ -40,8 +40,8 @@ function global:terraform {
         default { throw "Unexpected Terraform mock command: $($args[0])" }
     }
 }
-function global:aws {
-    if ($args[0] -ne 'sts' -or $args[1] -ne 'get-caller-identity' -or
+function global:python {
+    if ((Split-Path $args[0] -Leaf) -ne 'aws-sdk.py' -or $args[1] -ne '--region' -or $args[2] -ne 'us-east-1' -or $args[3] -ne 'identity' -or $args[4] -ne 'Account' -or
         $env:AWS_ACCESS_KEY_ID -ne 'fixture-access' -or $env:AWS_SECRET_ACCESS_KEY -ne 'fixture-secret') {
         throw 'Unexpected AWS identity request.'
     }

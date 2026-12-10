@@ -143,7 +143,7 @@ try {
     $env:AWS_SECRET_ACCESS_KEY = $env:TF_VAR_aws_secret_key
     $region = [string]$plan.variables.aws_region.value
     if ($region -notmatch '^[a-z]{2}-[a-z]+-[0-9]+$') { throw 'Saved plan region is invalid.' }
-    $account = aws sts get-caller-identity --query Account --output text --region $region --no-cli-pager
+    $account = python (Join-Path $root 'scripts/aws-sdk.py') --region $region identity Account
     if ($LASTEXITCODE -ne 0 -or ([string]$account).Trim() -cne $expectedAccountId) {
         throw 'Authenticated account mismatch.'
     }
