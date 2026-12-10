@@ -320,7 +320,7 @@ print("[PASS] Grafana database")
 print("Grafana version:", data.get("version"))
 PY
 
-kubectl -n "$MONITORING_NAMESPACE" get daemonset -l app.kubernetes.io/name=prometheus-node-exporter -o name | grep -q daemonset/
-kubectl -n "$MONITORING_NAMESPACE" rollout status daemonset -l app.kubernetes.io/name=prometheus-node-exporter --timeout=300s
-kubectl -n "$MONITORING_NAMESPACE" rollout status deployment -l app.kubernetes.io/name=kube-state-metrics --timeout=300s
+kubectl -n "$MONITORING_NAMESPACE" get daemonset monitoring-prometheus-node-exporter -o name
+kubectl -n "$MONITORING_NAMESPACE" rollout status daemonset/monitoring-prometheus-node-exporter --timeout=300s
+kubectl -n "$MONITORING_NAMESPACE" rollout status deployment/monitoring-kube-state-metrics --timeout=300s
 echo "===== MONITORING VERIFICATION COMPLETE ====="
