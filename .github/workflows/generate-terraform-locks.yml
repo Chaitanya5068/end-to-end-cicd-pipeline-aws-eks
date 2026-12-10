@@ -1,0 +1,27 @@
+name: Generate Terraform dependency locks
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/generate-terraform-locks.yml'
+permissions:
+  contents: read
+jobs:
+  locks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Generate signed provider checksums
+        run: |
+          set -euo pipefail
+          for directory in . terraform/bootstrap terraform/environments/dev; do
+            terraform -chdir="$directory" init -backend=false -input=false
+            terraform -chdir="$directory" providers lock -platform=linux_amd64 -platform=windows_amd64
+            echo "LOCK_BEGIN:$directory"
+            cat "$directory/.terraform.lock.hcl"
+            echo "LOCK_END:$directory"
+          done
