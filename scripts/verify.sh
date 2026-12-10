@@ -29,9 +29,8 @@ sudo -u jenkins docker info --format '{{.ServerVersion}}'
 
 echo "===== Jenkins AWS Authentication ====="
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 region=$(python3 -c 'import json; print(json.load(open("/etc/devops/deployment.json"))["aws_region"])')
-sudo -u jenkins -H python3 "$script_dir/aws-sdk.py" --region "$region" identity Arn
+sudo -u jenkins -H python3 -c 'import boto3,sys; print(boto3.client("sts", region_name=sys.argv[1]).get_caller_identity()["Arn"])' "$region"
 
 echo "===== SSM Agent ====="
 
@@ -139,7 +138,7 @@ bucket=$(python3 -c 'import json; print(json.load(open("/etc/devops/deployment.j
 if [[ -n "$bucket" ]]; then
     prefix="infrastructure/ec2/dependencies/$(date -u +%Y%m%dT%H%M%SZ)"
     for name in packages.txt jenkins-plugins.txt jenkins-plugin-sha256.txt; do
-        python3 "$script_dir/aws-sdk.py" --region "$region" upload "$inventory/$name" "$bucket" "$prefix/$name"
+        python3 -c 'import boto3,sys; boto3.client("s3", region_name=sys.argv[1]).upload_file(sys.argv[2],sys.argv[3],sys.argv[4])' "$region" "$inventory/$name" "$bucket" "$prefix/$name"
     done
 fi
 echo "Dependency inventory recorded."

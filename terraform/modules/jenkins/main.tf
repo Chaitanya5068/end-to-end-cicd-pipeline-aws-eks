@@ -6,7 +6,6 @@ locals {
     "git.sh",
     "docker.sh",
     "jenkins.sh",
-    "aws-sdk.py",
     "kubectl.sh",
     "helm.sh",
     "kustomize.sh",
