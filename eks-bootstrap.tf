@@ -1,13 +1,3 @@
-data "aws_ami" "bootstrap" {
-  most_recent = true
-  owners      = ["099720109477"]
-
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
-  }
-}
-
 resource "aws_iam_role" "bootstrap" {
   name = "${local.name_prefix}-bootstrap"
   assume_role_policy = jsonencode({
@@ -111,7 +101,7 @@ resource "aws_vpc_security_group_ingress_rule" "bootstrap_api" {
 }
 
 resource "aws_instance" "bootstrap" {
-  ami                         = data.aws_ami.bootstrap.id
+  ami                         = terraform_data.platform_ami.output
   instance_type               = coalesce(local.worker_type, "c7i-flex.large")
   subnet_id                   = module.vpc.private_subnet_ids[0]
   associate_public_ip_address = false

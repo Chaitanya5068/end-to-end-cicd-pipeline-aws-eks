@@ -67,7 +67,9 @@ module "iam" {
 module "jenkins" {
   source = "./terraform/modules/jenkins"
 
-  name_prefix = local.name_prefix
+  name_prefix    = local.name_prefix
+  ami_id         = terraform_data.platform_ami.output
+  use_pinned_ami = true
 
   aws_region            = var.aws_region
   eks_cluster_name      = "${local.name_prefix}-eks"

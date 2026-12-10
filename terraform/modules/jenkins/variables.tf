@@ -78,3 +78,15 @@ variable "repository_branch" {
     error_message = "Supply a literal Git branch name."
   }
 }
+
+variable "ami_id" {
+  description = "Optional deployment-pinned AMI; legacy callers retain automatic lookup"
+  type        = string
+  default     = null
+}
+
+variable "use_pinned_ami" {
+  description = "Use the root stack AMI rather than a module-local lookup"
+  type        = bool
+  default     = false
+}

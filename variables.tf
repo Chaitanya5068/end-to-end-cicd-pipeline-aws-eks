@@ -131,3 +131,15 @@ variable "additional_update_vcpus" {
     error_message = "Update reserve must be a nonnegative whole number of vCPUs."
   }
 }
+
+variable "platform_ami_revision" {
+  description = "Explicit image refresh revision; increment only for a reviewed EC2 replacement"
+  type        = number
+  default     = 0
+  nullable    = false
+
+  validation {
+    condition     = var.platform_ami_revision >= 0 && floor(var.platform_ami_revision) == var.platform_ami_revision
+    error_message = "AMI revision must be a nonnegative integer."
+  }
+}

@@ -54,7 +54,7 @@ locals {
 }
 
 resource "aws_instance" "jenkins" {
-  ami           = data.aws_ami.ubuntu.id
+  ami           = var.use_pinned_ami ? var.ami_id : data.aws_ami.ubuntu[0].id
   instance_type = var.instance_type
 
   subnet_id                   = var.subnet_id
