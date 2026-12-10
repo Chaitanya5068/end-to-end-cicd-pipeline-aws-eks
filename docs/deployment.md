@@ -32,6 +32,10 @@
 
 Do not use root credentials. Credentials are required root input variables marked sensitive and ephemeral, referenced only by the AWS provider. Terraform omits these values from saved plans and state. Native CLI prompts may echo input; use a private terminal without screen sharing, transcripts or debug logging. Never supply real keys via command-line -var arguments, Git, .tfvars files or chat.
 
+## Fresh masked prompts (recommended on Windows)
+
+From the repository root, after `terraform init`, run `& .\\scripts\\deploy.ps1 -Action plan` to preview or `& .\\scripts\\deploy.ps1` to apply. This optional wrapper always collects the region and both IAM user keys again, masks key input, refuses automatic root variable/override files and injected CLI flags, and restores its modified environment variables on exit. It does not use AWS CLI. Terraform still reviews the plan and requires the usual approval for apply. It supports the existing dedicated IAM user model, not temporary assumed-role credentials. Do not use transcripts or debug logging. Plain Terraform commands remain supported, but preassigned input variables suppress native prompts.
+
 ## Simple interactive deployment
 
 From the reviewed repository root, run:
