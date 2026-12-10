@@ -3,7 +3,7 @@ set -euo pipefail
 exec > >(tee -a /var/log/eks-bootstrap.log) 2>&1
 umask 077
 trap 'touch /var/log/eks-bootstrap-failed' EXIT
-rm -f /var/log/eks-bootstrap-failed /var/log/eks-bootstrap-success /var/log/monitoring-bootstrap-success
+rm -f /var/log/eks-bootstrap-failed /var/log/eks-bootstrap-success /var/log/monitoring-bootstrap-success /var/log/monitoring-bootstrap-failed
 export AWS_MAX_ATTEMPTS=5
 export AWS_RETRY_MODE=standard
 export DEBIAN_FRONTEND=noninteractive
@@ -44,6 +44,7 @@ for attempt in $(seq 1 60); do
 done
 bash scripts/install-eks-addons.sh '${vpc}' '${alb_role}'
 touch /var/log/eks-bootstrap-success
+trap 'touch /var/log/monitoring-bootstrap-failed' EXIT
 bash scripts/install-monitoring.sh
 bash scripts/verify-monitoring.sh --infrastructure-only
 touch /var/log/monitoring-bootstrap-success

@@ -213,3 +213,7 @@ single-replica monitoring components and temporary storage.
 Production environments require additional capacity
 planning, persistent storage, high availability,
 notification routing and access controls.
+
+## Bootstrap reliability
+
+The installation permits two bounded Helm upgrade/install attempts against the same pinned chart. Verification retries failed local-only port forwards and transient application-target HTTP requests. Installation and verification failures emit workload status and recent namespace events, not Kubernetes Secrets. Monitoring has a dedicated failure marker separate from EKS readiness. Jenkins initial build still depends on successful monitoring readiness. Inspect the bootstrap log through authorized Session Manager access if a failure persists; no automatic destructive uninstall or security bypass is used. Offline validation does not establish live health.

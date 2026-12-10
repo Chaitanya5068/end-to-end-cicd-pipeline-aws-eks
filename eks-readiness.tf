@@ -35,7 +35,7 @@ resource "aws_ssm_association" "monitoring_ready" {
   }
 
   parameters = {
-    commands         = "timeout 4200 bash -c 'while ! test -f /var/log/monitoring-bootstrap-success; do test ! -f /var/log/eks-bootstrap-failed || exit 1; sleep 15; done'"
+    commands         = "timeout 4200 bash -c 'while ! test -f /var/log/monitoring-bootstrap-success; do if test -f /var/log/monitoring-bootstrap-failed || test -f /var/log/eks-bootstrap-failed; then tail -n 100 /var/log/eks-bootstrap.log; exit 1; fi; sleep 15; done'"
     executionTimeout = "4500"
   }
 

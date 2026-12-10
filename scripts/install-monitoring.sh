@@ -57,7 +57,17 @@ echo "===== VALIDATE HELM CONFIGURATION ====="
 
 CHART_DIR="$(mktemp -d)"
 
-trap 'rm -rf "$CHART_DIR"' EXIT
+cleanup() {
+    local status=$?
+    if (( status != 0 )); then
+        echo "Monitoring installation failed (exit $status)" >&2
+        helm list --all -n "$MONITORING_NAMESPACE" >&2 || true
+        kubectl --request-timeout=15s -n "$MONITORING_NAMESPACE" get pods,deployments,statefulsets,daemonsets -o wide >&2 || true
+        kubectl --request-timeout=15s -n "$MONITORING_NAMESPACE" get events --sort-by=.lastTimestamp >&2 || true
+    fi
+    rm -rf "$CHART_DIR"
+}
+trap cleanup EXIT
 
 helm pull prometheus-community/kube-prometheus-stack \
     --version "$MONITORING_CHART_VERSION" \
@@ -73,12 +83,20 @@ helm lint "$CHART_ARCHIVE" \
 
 echo "===== INSTALL MONITORING STACK ====="
 
-helm upgrade --install "$MONITORING_RELEASE" \
-    "$CHART_ARCHIVE" \
-    --namespace "$MONITORING_NAMESPACE" \
-    --values "$PROJECT_DIR/monitoring/helm/kube-prometheus-stack-values.yaml" \
-    --wait \
-    --timeout 15m
+for attempt in 1 2; do
+    if helm upgrade --install "$MONITORING_RELEASE" \
+        "$CHART_ARCHIVE" \
+        --namespace "$MONITORING_NAMESPACE" \
+        --values "$PROJECT_DIR/monitoring/helm/kube-prometheus-stack-values.yaml" \
+        --wait \
+        --timeout 15m; then
+        break
+    fi
+    echo "Helm monitoring attempt $attempt failed" >&2
+    kubectl --request-timeout=15s -n "$MONITORING_NAMESPACE" get pods,events >&2 || true
+    [[ "$attempt" != 2 ]] || exit 1
+    sleep 30
+done
 
 echo "===== VERIFY CUSTOM RESOURCE DEFINITIONS ====="
 
