@@ -2,7 +2,7 @@
 
 A portfolio DevOps platform that automates AWS infrastructure provisioning, Java application delivery, security checks, Kubernetes deployment, monitoring and controlled cleanup.
 
-**Status:** Implementation and offline CI validation complete through Phase 11. Phase 12 (live AWS deployment and destruction) is pending successful controlled integration testing. The operational guides are prepared for the future authorized integration test, not evidence of a successful deployment.
+**Status:** Reliability and security improvements are in progress on the feature branch. A fresh controlled live deployment and destruction test are pending. The operational guides are prepared for the future authorized integration test, not evidence of a successful deployment.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap i
 | Orchestration | Kubernetes, Helm, Kustomize, Metrics Server |
 | Monitoring | Prometheus, Grafana, Alertmanager, Micrometer |
 | Logging | CloudWatch Logs, CloudWatch Agent, Firehose, S3, VPC Flow Logs |
-| Automation | Bash, Python, PowerShell, GitHub Actions |
+| Automation | Bash, Python Boto3, PowerShell, GitHub Actions |
 
 ## CI/CD workflow
 
@@ -74,7 +74,7 @@ The public demonstration uses HTTP. Administrative services and Actuator endpoin
 
 ## Operating the platform
 
-The current deployment workflow requires only Git, Terraform, PowerShell and a browser locally. The cloud hosts install the other tools. Optional local application development with Java 21 and Maven is separate from infrastructure deployment.
+The current deployment workflow requires only Git, Terraform, PowerShell and a browser locally. The cloud hosts install the other tools. Guarded destruction additionally requires Python 3 and Boto3. AWS CLI is not required for supported root-stack operations. Optional local application development with Java 21 and Maven is separate from infrastructure deployment.
 
 The Terraform provider requires runtime sensitive, ephemeral AWS credential variables and automatically discovers the authenticated AWS account ID. An independent account restriction is optional for interactive use and required by the documented saved-plan deployment procedure. The root also requires explicit integration opt-in. Run terraform init, terraform validate, terraform plan, then review and authorize terraform apply; see the deployment runbook for secure input, saved plans and cleanup. Credentials, account-specific variable values, Terraform state and plans must never be committed. Root state is local by default; the legacy remote backend is separate. Preserve the deployed checkout, dependency lock, variables and state securely.
 
@@ -91,10 +91,10 @@ After an authorized successful deployment, Terraform outputs provide the applica
 - [Monitoring](docs/monitoring-setup.md)
 - [Centralized logging](docs/centralized-logging.md)
 - [AWS console access](docs/secure-browser-access.md)
-- [Legacy recovery reference](docs/legacy-deployment.md)
+- [Retired legacy recovery reference](docs/legacy-deployment.md)
 
 ## Validation status
 
-The last implementation commit, [254a8f7](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/commit/254a8f7bcf06e5390aeb51b741a84c06a98a3801), passed [GitHub Actions run 47688596307](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/47688596307), including the nine destruction plan guard scenarios. CI tests do not provision AWS resources. See the acceptance checklist for the remaining live evidence.
+GitHub Actions validates Terraform, bootstrap payloads, automation safeguards, Helm and Maven. See the latest branch workflow for the exact result; CI does not provision AWS resources. See the acceptance checklist for remaining live evidence.
 
 No live infrastructure, runtime benchmark, production readiness or verified cost claim is made.

@@ -2,7 +2,7 @@
 
 The automated root stack selects an eligible x86_64 instance with at least 8 GiB RAM and two vCPUs. Ubuntu 24.04, encrypted 50 GiB gp3 root storage, IMDSv2 and no inbound rules are used. The separate private bootstrap host handles cluster administration.
 
-Terraform embeds the Jenkins installation scripts in compressed user data, checks the 16 KiB limit and writes deployment-specific configuration to /etc/devops/deployment.json. Setup installs Java 21, Maven, Git, Docker, Jenkins, AWS CLI, kubectl, Helm, Kustomize, SonarQube and Trivy on EC2. See [Jenkins automation](jenkins-automation.md).
+Terraform embeds the Jenkins installation scripts in compressed user data, checks the 16 KiB limit and writes deployment-specific configuration to /etc/devops/deployment.json. Setup installs Java 21, Maven, Git, Docker, Jenkins, Python Boto3, kubectl, Helm, Kustomize, SonarQube and Trivy on EC2. See [Jenkins automation](jenkins-automation.md).
 
 Use the [AWS console Session Manager](secure-browser-access.md) browser shell. Inspect cloud-init and the bootstrap log without printing secrets:
 
