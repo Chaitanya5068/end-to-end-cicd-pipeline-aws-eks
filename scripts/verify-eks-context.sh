@@ -7,7 +7,9 @@ export AWS_PAGER=""
 AWS_REGION="${AWS_REGION:-us-east-1}"
 EKS_CLUSTER="${EKS_CLUSTER:-devops-eks-cluster}"
 
-for tool in aws kubectl; do
+SDK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/aws-sdk.py"
+
+for tool in python3 kubectl; do
     command -v "$tool" >/dev/null || {
         echo "ERROR: Missing tool: $tool"
         exit 1
@@ -15,11 +17,7 @@ for tool in aws kubectl; do
 done
 
 cluster_field() {
-    aws eks describe-cluster \
-        --region "$AWS_REGION" \
-        --name "$EKS_CLUSTER" \
-        --query "$1" \
-        --output text | tr -d '\r'
+    python3 "$SDK" --region "$AWS_REGION" eks-field "$EKS_CLUSTER" "${1#cluster.}"
 }
 
 config_field() {

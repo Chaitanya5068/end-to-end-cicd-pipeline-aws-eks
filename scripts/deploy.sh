@@ -20,10 +20,7 @@ mkdir -p "$(dirname "$KUBECONFIG")"
 
 echo "===== Configuring EKS Access ====="
 
-aws eks update-kubeconfig \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --kubeconfig "$KUBECONFIG"
+python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-config "$EKS_CLUSTER" "$KUBECONFIG"
 
 echo "===== Checking Deployment Permissions ====="
 

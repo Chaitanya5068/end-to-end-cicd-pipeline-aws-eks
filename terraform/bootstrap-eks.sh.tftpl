@@ -19,7 +19,7 @@ else
     snap start --enable amazon-ssm-agent
 fi
 apt-get update
-apt-get install -y curl unzip ca-certificates python3
+apt-get install -y curl unzip ca-certificates python3 python3-boto3
 # Install AWS CLI before retrieving private assets.
 curl --fail --silent --show-error --retry 5 --max-time 300 https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/bootstrap-awscli.zip
 unzip -q /tmp/bootstrap-awscli.zip -d /tmp/bootstrap-awscli
@@ -39,7 +39,7 @@ for script in kubectl helm; do
     bash "scripts/$script.sh"
 done
 rm -rf /tmp/bootstrap-awscli /tmp/bootstrap-awscli.zip
-aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER"
+python3 scripts/aws-sdk.py --region "$AWS_REGION" eks-config "$EKS_CLUSTER" "$KUBECONFIG"
 for attempt in $(seq 1 60); do
     if kubectl --request-timeout=10s auth can-i create namespaces; then
         break

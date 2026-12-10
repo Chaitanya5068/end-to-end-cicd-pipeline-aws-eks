@@ -203,10 +203,7 @@ pipeline {
 
                     mkdir -p "$(dirname "$KUBECONFIG")"
 
-                    aws eks update-kubeconfig \
-                        --region "$AWS_REGION" \
-                        --name "$EKS_CLUSTER" \
-                        --kubeconfig "$KUBECONFIG"
+                    python3 scripts/aws-sdk.py --region "$AWS_REGION" eks-config "$EKS_CLUSTER" "$KUBECONFIG"
 
                     kubectl auth can-i create deployments -n "$NAMESPACE"
                     kubectl auth can-i patch deployments -n "$NAMESPACE"
