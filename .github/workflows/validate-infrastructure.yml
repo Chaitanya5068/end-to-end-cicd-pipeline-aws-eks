@@ -21,7 +21,8 @@ jobs:
         run: |
           set -euo pipefail
           for directory in . terraform/bootstrap terraform/environments/dev; do
-            terraform -chdir="$directory" init -backend=false -input=false
+            test -f "$directory/.terraform.lock.hcl"
+            terraform -chdir="$directory" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$directory" validate
           done
       - name: Check removed component references
