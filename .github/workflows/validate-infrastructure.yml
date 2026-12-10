@@ -48,6 +48,21 @@ jobs:
       - name: Test destruction plan guard
         shell: pwsh
         run: ./tests/test_confirm_destroy.ps1
+      - name: Install SDK test dependency
+        run: python3 -m pip install boto3
+      - name: Check retired AWS CLI dependencies
+        run: |
+          set -euo pipefail
+          test ! -e scripts/awscli.sh
+          test ! -e scripts/connect-eks.ps1
+          test ! -e scripts/use-eks-context.ps1
+          if git grep -nE '(^|[[:space:]])aws[[:space:]]+(sts|eks|ecr|s3|s3api|ssm|ec2|elb|elbv2|configure|--version)([[:space:]]|$)' -- scripts Jenkinsfile '*.tf' '*.tftpl'; then
+            echo "AWS CLI command found"
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
+          fi
       - name: Test automation and destruction safeguards
         run: python3 -m unittest discover -s tests -v
       - name: Measure compressed bootstrap payloads
