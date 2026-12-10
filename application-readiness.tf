@@ -10,10 +10,10 @@ resource "aws_ssm_association" "initial_build" {
 
   parameters = {
     commands         = "flock -n /run/devops-initial-build.lock python3 /opt/devops/scripts/initial-build.py"
-    executionTimeout = "9000"
+    executionTimeout = "10800"
   }
 
-  wait_for_success_timeout_seconds = 9600
+  wait_for_success_timeout_seconds = 11400
   depends_on                       = [aws_ssm_association.monitoring_ready, module.ecr]
 
   tags = {

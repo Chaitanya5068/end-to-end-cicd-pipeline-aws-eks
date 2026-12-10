@@ -5,12 +5,29 @@ import json
 import pathlib
 import time
 import urllib.request
+import urllib.error
 from urllib.parse import urlsplit
+
+
+def read_status(opener, req):
+    # Only retry read-only requests. A failed POST may already have been accepted.
+    for attempt in range(4):
+        try:
+            with opener.open(req, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (502, 503, 504) or attempt == 3:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == 3:
+                raise
+        print("Temporary Jenkins status request failure; retrying")
+        time.sleep(2 ** attempt)
 
 
 def main(retry_failed=None):
     root = pathlib.Path("/etc/devops/secrets")
-    deadline = time.monotonic() + 4200
+    deadline = time.monotonic() + 6000
     while not pathlib.Path("/var/log/devops-bootstrap-success").exists():
         if pathlib.Path("/var/log/devops-bootstrap-failed").exists():
             raise SystemExit("Jenkins bootstrap failed; inspect cloud-init logs")
@@ -26,8 +43,9 @@ def main(retry_failed=None):
             req.add_header(crumb["crumbRequestField"], crumb["crumb"])
         return opener.open(req, timeout=30)
     def get(path):
-        with request(path) as response:
-            return json.load(response)
+        req = urllib.request.Request("http://127.0.0.1:8080" + path)
+        req.add_header("Authorization", auth)
+        return read_status(opener, req)
     job = "/job/devops-platform"
     marker = root / "initial-build-success"
     if marker.exists():
@@ -55,8 +73,11 @@ def main(retry_failed=None):
     if number is None:
         with request(job + "/enable", True, crumb):
             pass
-        with request(job + "/build", True, crumb) as response:
-            path = urlsplit(response.headers.get("Location", "")).path
+        try:
+            with request(job + "/build", True, crumb) as response:
+                path = urlsplit(response.headers.get("Location", "")).path
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            raise SystemExit("Build submission uncertain; inspect Jenkins queue before retry") from None
         if not path.startswith("/queue/item/"):
             raise SystemExit("Missing queue identifier")
         while time.monotonic() < deadline:

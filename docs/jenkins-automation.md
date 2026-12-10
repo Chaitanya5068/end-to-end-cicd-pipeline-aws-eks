@@ -15,3 +15,7 @@ The initial-build runner resumes observation of the last running or successful b
 ## SonarQube initialization safeguards
 
 Fresh SonarQube administrator passwords include all required character classes. Bootstrap resolves `host.docker.internal` from the SonarQube container, requires exactly one RFC1918 IPv4 address and explicitly allowlists that address for webhook validation. Webhook validation remains enabled. API failures identify the operation and HTTP status without printing response bodies or credentials. Existing password files are preserved; failed legacy initialization may require operator-led recovery. Live verification of password rotation and webhook delivery remains required.
+
+## Controlled initial-build recovery
+
+Read-only Jenkins API requests retry up to three times after temporary connection errors or HTTP 502/503/504, with exponential backoff. Authentication and other HTTP failures remain fatal. Build submission POSTs are never automatically retried; ambiguous submission requires checking Jenkins queue and build history. Existing builds are observed rather than duplicated, and a completed failed build still requires explicit authorization with its exact build number. The initial bootstrap observation budget is 6000 seconds and the build observation budget is 4200 seconds. SSM execution allows 10800 seconds. Maven, SonarQube and Trivy failures are not automatically retried or ignored. No live retry behaviour is yet verified.

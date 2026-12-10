@@ -1,5 +1,7 @@
 import importlib.util
 import unittest
+import urllib.error
+import urllib.request
 from unittest.mock import MagicMock, patch
 from pathlib import Path
 
@@ -53,6 +55,32 @@ class InitialBuildTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as result:
             self.run_case([], marker=True)
         self.assertEqual(result.exception.code, 0)
+
+class ReadStatusTests(unittest.TestCase):
+    def test_transient_http_failure_recovers(self):
+        opener = MagicMock()
+        response = MagicMock()
+        opener.open.side_effect = [urllib.error.HTTPError(None, 503, "temporary", {}, None), response]
+        with patch.object(runner.json, "load", return_value={"building": True}), patch.object(runner.time, "sleep"):
+            self.assertEqual(runner.read_status(opener, urllib.request.Request("http://127.0.0.1:8080")), {"building": True})
+        self.assertEqual(opener.open.call_count, 2)
+
+    def test_permanent_http_error_not_retried(self):
+        opener = MagicMock()
+        opener.open.side_effect = urllib.error.HTTPError(None, 403, "denied", {}, None)
+        with patch.object(runner.time, "sleep"):
+            with self.assertRaises(urllib.error.HTTPError):
+                runner.read_status(opener, urllib.request.Request("http://127.0.0.1:8080"))
+        self.assertEqual(opener.open.call_count, 1)
+
+    def test_connection_retries_are_bounded(self):
+        opener = MagicMock()
+        opener.open.side_effect = urllib.error.URLError("offline")
+        with patch.object(runner.time, "sleep"):
+            with self.assertRaises(urllib.error.URLError):
+                runner.read_status(opener, urllib.request.Request("http://127.0.0.1:8080"))
+        self.assertEqual(opener.open.call_count, 4)
+
 
 if __name__ == "__main__":
     unittest.main()
