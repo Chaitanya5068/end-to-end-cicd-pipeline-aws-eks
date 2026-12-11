@@ -2,7 +2,7 @@
 
 A portfolio DevOps platform that automates AWS infrastructure provisioning, Java application delivery, security checks, Kubernetes deployment, monitoring and controlled cleanup.
 
-**Status:** Implementation and offline validation on the feature branch; fresh end-to-end AWS acceptance is pending. Earlier live attempts exposed monitoring, security scan and cleanup issues. The corrective implementation has not yet been verified end to end.
+**Status:** Implemented portfolio platform with successful live guarded AWS teardown on 11 December 2026. Terraform reported 132 managed objects destroyed and an empty workload state; the operator confirmed residual-resource checks. Full feature-by-feature live acceptance and measured cost remain unverified. See the [cleanup and cost report](docs/cleanup-report.md).
 
 ## Architecture
 
@@ -53,7 +53,9 @@ flowchart LR
 - Strict application testing, quality gate and vulnerability scan before ECR publication and deployment.
 - Boto3-based AWS API operations without an AWS CLI dependency in the supported root workflow.
 - Monitoring readiness, bounded retries, failure diagnostics and conditional application rollback.
-- Two-stage guarded teardown and explicit recovery mode for interrupted destruction.
+- Two-stage guarded teardown through a session-scoped PowerShell interface and explicit recovery mode for interrupted destruction.
+- Optional SNS pipeline email notifications, account-level AWS Budgets and scheduled read-only cost audits.
+- Kubernetes Cluster Autoscaler integration and deployment-scoped AWS Backup for Jenkins EBS recovery.
 
 ## Application endpoints
 
@@ -109,6 +111,19 @@ The interactive apply prompts for region, runtime credentials and explicit integ
 
 After successful deployment, inspect `terraform output application_url` and the [live acceptance checklist](docs/validation.md). Use the [guarded destruction runbook](docs/safe-destruction.md) after testing, not a raw destroy command.
 
+### Safe destruction (Windows PowerShell)
+
+After exporting required artifacts and reviewing the [safe destruction runbook](docs/safe-destruction.md), use the original deployed checkout and state:
+
+```powershell
+. .\scripts\terraform-interface.ps1
+terraform destroy
+```
+
+The one-time session activation intercepts the root destroy command. The wrapper masks runtime credentials, checks account and region, recovers required cost and notification inputs, preserves deployed dashboard and add-on configuration, and generates guarded preparation and final plans. Archive deletion, disruptive preparation, live SSM verification and final destruction require explicit operator approval. Raw Terraform is not guarded. Retention and interrupted teardown require the documented manual procedure.
+
+After completion, run `terraform state list` and `terraform validate`, then inspect residual project resources and billing in the AWS console. Never delete unrelated resources or the separate state backend.
+
 ### Cost and security boundaries
 
 This project uses billable EKS, EC2, EBS, NAT Gateway, ALB, public IPv4, logging and image storage resources. Optional Firehose and data transfer can add charges. Free Tier eligibility does not guarantee free usage. Review current regional pricing, account quota and budget before approval. The single NAT gateway, temporary monitoring storage, HTTP-only application demonstration and privileged bootstrap host are intentional portfolio trade-offs, not production-grade guarantees.
@@ -135,4 +150,4 @@ This project uses billable EKS, EC2, EBS, NAT Gateway, ALB, public IPv4, logging
 
 GitHub Actions validates Terraform with committed provider locks, bootstrap payloads, automation safeguards, Helm and Maven. See the latest branch workflow for the exact result; CI does not provision AWS resources. See the acceptance checklist for remaining live evidence.
 
-No live infrastructure, runtime benchmark, production readiness or verified cost claim is made.
+The 11 December 2026 live teardown evidence is summarized in the [cleanup and cost report](docs/cleanup-report.md). The environment-restoration correction passed subsequent offline CI and local Terraform validation but has not been exercised in another live teardown. No current live endpoint, production readiness, full feature acceptance or measured cost claim is made.

@@ -18,7 +18,7 @@ The reviewed dependency-locking baseline [5eb77c4](https://github.com/Chaitanya5
 
 CI does not authenticate to AWS, verify a real Terraform plan, install Jenkins, run a live quality gate or provision a cluster. The PowerShell tests use mocks, not real AWS destruction. The credential scan is not a complete secret/history audit. Documentation changes require their own successful workflow before release.
 
-## Fresh live acceptance — all pending
+## Live acceptance — partial evidence recorded
 
 Record the reviewed commit, region, deployment ID and test date privately. Do not record credentials or sensitive state in Git.
 
@@ -34,6 +34,10 @@ Record the reviewed commit, region, deployment ID and test date privately. Do no
 | Scaling and rollback | Controlled load test and a second safe revision; verify actual rollback |
 | Logging | Confirm each configured delivery path and archive permissions |
 | Cleanup | SSM preparation success, reviewed destroy plan, guard approval, state and console residual checks |
+
+The 11 December 2026 teardown log records successful preparation approval, operator SSM confirmation, backup teardown check, 132 managed objects destroyed and empty Terraform state. The operator subsequently reported completing AWS residual checks. Local Terraform validation passed after removing stale temporary variables and synchronizing the cleanup correction. See [cleanup report](cleanup-report.md). The other acceptance rows remain open unless separately supported by live evidence; resource existence does not prove feature behavior.
+
+The feature-branch push workflow for commit `328a16c` completed successfully. That result does not establish live runtime behavior of the environment-restoration correction.
 
 No checkbox should be marked as passed on the basis of offline CI alone.
 

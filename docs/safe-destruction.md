@@ -1,6 +1,6 @@
 # Safe infrastructure destruction
 
-This procedure applies only to the automated root stack. It does not destroy the legacy environment, remote state bootstrap bucket, backups or resources outside the deployment. A live deployment was destroyed successfully after operator recovery; unattended recovery with the revised scripts still requires live verification.
+This procedure applies only to the automated root stack. It does not destroy the legacy environment, remote state bootstrap bucket or resources outside the deployment. The final guard refuses a nonempty deployment-owned backup vault; separately managed retained backups are outside the plan. The simplified interface completed a live guarded teardown on 11 December 2026; see the [cleanup report](cleanup-report.md). Interrupted-destruction recovery remains operator-led.
 
 ## Simplified Windows PowerShell interface (opt-in)
 
@@ -11,7 +11,7 @@ From the original deployed checkout, after reviewing this change and preserving 
 terraform destroy
 ```
 
-The wrapper is scoped to this PowerShell session and repository root. It prompts once for masked credentials and the region, verifies the original account and region, creates both saved plans, and invokes the existing guards. It retains explicit archive deletion, disruptive preparation approval, manual live SSM verification and final plan approval. It refuses extra destroy arguments and deletes temporary plan files on exit. It does not automatically recover failed preparation or partial destruction; follow the manual recovery sections below. Raw terraform.exe is not guarded. Do not install the wrapper by pulling unrelated changes into a live checkout. Review the diff and retain the original deployment configuration. Live Windows and AWS integration testing of this interface is still required.
+The wrapper is scoped to this PowerShell session and repository root. It prompts once for masked credentials and the region, verifies the original account and region, creates both saved plans, and invokes the existing guards. It retains explicit archive deletion, disruptive preparation approval, manual live SSM verification and final plan approval. It refuses extra destroy arguments and deletes temporary plan files on exit. It does not automatically recover failed preparation or partial destruction; follow the manual recovery sections below. Raw terraform.exe is not guarded. Do not install the wrapper by pulling unrelated changes into a live checkout. Review the diff and retain the original deployment configuration. The Windows interface completed a live AWS teardown on 11 December 2026. The subsequent environment-restoration correction has passed offline validation but not another live teardown. Required feature inputs, existing dashboard JSON and installed EKS add-on versions are recovered from state by the wrapper; unexpected changes are still rejected.
 
 ## Stage 1: Prepare while EKS, Jenkins, controller, network and IAM remain available
 
