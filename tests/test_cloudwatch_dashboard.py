@@ -28,10 +28,17 @@ class CloudWatchDashboardTest(unittest.TestCase):
         source += '\noutput "body" { value = local.dashboard_body }\n'
         source += '''
 variable "alb_arns" {
+  type = list(string)
   default = ["arn:aws:elasticloadbalancing:us-east-1:fixture:loadbalancer/app/fixture-alb/abcdef", "arn:aws:elasticloadbalancing:us-east-1:fixture:loadbalancer/net/other/abcdef"]
 }
-variable "enable_cost_optimization" { default = true }
-variable "aws_region" { default = "us-east-1" }
+variable "enable_cost_optimization" {
+  type = bool
+  default = true
+}
+variable "aws_region" {
+  type = string
+  default = "us-east-1"
+}
 '''
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("TF_VAR_", "TF_CLI_ARGS", "TF_LOG"))}
