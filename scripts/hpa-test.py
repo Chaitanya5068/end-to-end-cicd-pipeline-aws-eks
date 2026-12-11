@@ -20,22 +20,22 @@ context = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(context)
 
 
-def command(ctx, name, duration, workers, commit):
+def command(ctx, name, duration, workers, commit, qps=900):
     if not re.fullmatch(r"devops-hpa-[a-f0-9]{12}", name) or not re.fullmatch(r"[a-f0-9]{12}", commit):
         raise RuntimeError("Invalid test identity")
-    if not 60 <= duration <= 600 or not 1 <= workers <= 30:
+    if not 60 <= duration <= 600 or not 1 <= workers <= 30 or not 100 <= qps <= 1200:
         raise RuntimeError("Invalid load bounds")
     pre = context.remote_command(ctx[1], ctx[2], False).replace(
         "exec bash scripts/verify-eks-context.sh", "bash scripts/verify-eks-context.sh >/dev/null")
     source = (ROOT / "scripts/hpa-test-remote.py").read_text(encoding="utf-8")
-    return pre + "\npython3 - " + shlex.join([name, str(duration), str(workers), commit]) + " <<'HPA_PY'\n" + source + "\nHPA_PY\n"
+    return pre + "\npython3 - " + shlex.join([name, str(duration), str(workers), commit, str(qps)]) + " <<'HPA_PY'\n" + source + "\nHPA_PY\n"
 
 
-def run(ssm, ctx, name, duration, workers, commit):
+def run(ssm, ctx, name, duration, workers, commit, qps=900):
     seconds = duration + 960
     cid = ssm.send_command(InstanceIds=[ctx[3]], DocumentName="AWS-RunShellScript",
         Comment="Bounded application HPA acceptance test", TimeoutSeconds=60,
-        Parameters={"commands": [command(ctx, name, duration, workers, commit)],
+        Parameters={"commands": [command(ctx, name, duration, workers, commit, qps)],
                     "executionTimeout": [str(seconds)]})["Command"]["CommandId"]
     print("Test Job:", name, "| SSM command:", cid, flush=True)
     done = False
@@ -86,18 +86,19 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--duration", type=int, default=300)
     parser.add_argument("--workers", type=int, default=20)
+    parser.add_argument("--qps", type=int, default=900, help="Maximum requested requests/sec, 100-1200")
     parser.add_argument("--confirm", action="store_true", help="Explicitly authorize temporary load")
     args = parser.parse_args()
     if not args.confirm:
         parser.error("--confirm is required; do not run during rollout or teardown")
-    if not re.fullmatch(r"[a-f0-9]{12}", args.commit) or not 60 <= args.duration <= 600 or not 1 <= args.workers <= 30:
-        parser.error("Expected 12-character commit, duration 60-600, workers 1-30")
+    if not re.fullmatch(r"[a-f0-9]{12}", args.commit) or not 60 <= args.duration <= 600 or not 1 <= args.workers <= 30 or not 100 <= args.qps <= 1200:
+        parser.error("Expected 12-character commit, duration 60-600, workers 1-30, qps 100-1200")
     try:
         ctx = context.discover()
         session = boto3.Session(region_name=ctx[1])
         context.verify(session, ctx)
         return run(session.client("ssm", config=context.SDK), ctx, "devops-hpa-" + secrets.token_hex(6),
-                   args.duration, args.workers, args.commit)
+                   args.duration, args.workers, args.commit, args.qps)
     except KeyboardInterrupt:
         return 130
     except ClientError as exc:

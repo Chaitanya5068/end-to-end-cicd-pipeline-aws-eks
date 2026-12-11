@@ -67,34 +67,10 @@ def converged(s):
     return s["generation"] == s["observed"] and s["desired"] == s["updated"] == s["available"] == s["ready"]
 
 
-def job_manifest(name, duration, workers):
-    # Separate health probe logs cumulative request successes/errors every 5 seconds.
-    # Load workers are paced and bounded; the Job deadline also covers image pulls.
-    script = """set -eu
-end=$(( $(date +%s) + DURATION ))
-for i in $(seq 1 "$WORKERS"); do
-  (
-    while [ "$(date +%s)" -lt "$end" ]; do
-      wget -q -T 3 -O /dev/null "$SERVICE/api/info" || true
-      sleep 0.05
-    done
-  ) &
-done
-ok=0
-bad=0
-while [ "$(date +%s)" -lt "$end" ]; do
-  if wget -q -T 3 -O /dev/null "$SERVICE/api/health"; then
-    ok=$((ok+1))
-  else
-    bad=$((bad+1))
-  fi
-  echo "HEALTH $ok $bad"
-  sleep 5
-done
-wait
-echo "HEALTH $ok $bad"
-echo LOAD_COMPLETE
-"""
+GENERATOR = "import http.client\nimport json\nimport os\nimport threading\nimport time\n\nduration = int(os.environ[\"DURATION\"])\nworkers = int(os.environ[\"WORKERS\"])\nceiling = int(os.environ[\"QPS\"])\nhost = \"devops-java-app.devops.svc.cluster.local\"\nstart = time.monotonic()\nend = start + duration\nstop = threading.Event()\nlock = threading.Lock()\nstats = {\"ok\": 0, \"bad\": 0, \"latency_ms\": 0.0}\nnext_slot = start\n\n\ndef request(conn, path):\n    conn.request(\"GET\", path)\n    response = conn.getresponse()\n    response.read()\n    return response.status == 200\n\n\ndef worker():\n    global next_slot\n    conn = http.client.HTTPConnection(host, 80, timeout=3)\n    try:\n        while not stop.is_set():\n            with lock:\n                now = time.monotonic()\n                stage = min(3, int((now-start)*4/duration)+1)\n                rate = max(1, ceiling*stage//3)\n                slot = max(now, next_slot)\n                next_slot = slot + 1/rate\n            if slot >= end or stop.wait(max(0, slot-time.monotonic())):\n                break\n            before = time.monotonic()\n            try:\n                ok = request(conn, \"/api/info\")\n            except (OSError, http.client.HTTPException):\n                ok = False\n                conn.close()\n            with lock:\n                stats[\"ok\" if ok else \"bad\"] += 1\n                stats[\"latency_ms\"] += (time.monotonic()-before)*1000\n    finally:\n        conn.close()\n\n\nthreads = [threading.Thread(target=worker) for _ in range(workers)]\nfor thread in threads:\n    thread.start()\ngood = bad = 0\nhealth = http.client.HTTPConnection(host, 80, timeout=3)\ntry:\n    while time.monotonic() < end:\n        try:\n            ok = request(health, \"/api/health\")\n        except (OSError, http.client.HTTPException):\n            ok = False\n            health.close()\n        good += int(ok)\n        bad += int(not ok)\n        print(f\"HEALTH {good} {bad}\", flush=True)\n        with lock:\n            total = stats[\"ok\"] + stats[\"bad\"]\n            print(\"TRAFFIC \" + json.dumps({\"requests\": total, \"errors\": stats[\"bad\"],\n                  \"avg_ms\": round(stats[\"latency_ms\"]/max(1,total),2),\n                  \"elapsed\": round(time.monotonic()-start,1)}), flush=True)\n            excessive = total >= 100 and stats[\"bad\"]/total > 0.01\n        if bad or excessive:\n            stop.set()\n            raise SystemExit(\"Health or request error guard triggered\")\n        stop.wait(min(5, max(0,end-time.monotonic())))\nfinally:\n    stop.set()\n    health.close()\n    for thread in threads:\n        thread.join()\nwith lock:\n    total = stats[\"ok\"] + stats[\"bad\"]\n    print(\"TRAFFIC \" + json.dumps({\"requests\":total,\"errors\":stats[\"bad\"],\n          \"avg_ms\":round(stats[\"latency_ms\"]/max(1,total),2),\n          \"elapsed\":round(time.monotonic()-start,1)}), flush=True)\nprint(f\"HEALTH {good} {bad}\", flush=True)\nprint(\"LOAD_COMPLETE\", flush=True)\n"
+
+
+def job_manifest(name, duration, workers, qps=900):
     return {"apiVersion": "batch/v1", "kind": "Job",
             "metadata": {"name": name, "namespace": NS, "labels": {"purpose": OWNER}},
             "spec": {"backoffLimit": 0, "activeDeadlineSeconds": duration + 120,
@@ -104,13 +80,13 @@ echo LOAD_COMPLETE
                                            "terminationGracePeriodSeconds": 5,
                                            "securityContext": {"runAsNonRoot": True, "runAsUser": 65534,
                                                                "seccompProfile": {"type": "RuntimeDefault"}},
-                                           "containers": [{"name": "load", "image": "busybox:1.37",
-                                                           "command": ["sh", "-c", script],
+                                           "containers": [{"name": "load", "image": "python:3.12-slim",
+                                                           "command": ["python", "-B", "-c", GENERATOR],
                                                            "env": [{"name": "DURATION", "value": str(duration)},
                                                                    {"name": "WORKERS", "value": str(workers)},
-                                                                   {"name": "SERVICE", "value": SERVICE}],
-                                                           "resources": {"requests": {"cpu": "100m", "memory": "32Mi"},
-                                                                         "limits": {"cpu": "500m", "memory": "128Mi"}},
+                                                                   {"name": "QPS", "value": str(qps)}],
+                                                           "resources": {"requests": {"cpu": "200m", "memory": "32Mi"},
+                                                                         "limits": {"cpu": "1000m", "memory": "128Mi"}},
                                                            "securityContext": {"allowPrivilegeEscalation": False,
                                                                                "readOnlyRootFilesystem": True,
                                                                                "capabilities": {"drop": ["ALL"]}}}]}}}}
@@ -120,9 +96,11 @@ def health(name):
     try:
         logs = kube("logs", "job/" + name, "--tail=8")
     except subprocess.CalledProcessError:
-        return None, False
+        return None, False, None
     samples = [line.split() for line in logs.splitlines() if line.startswith("HEALTH ")]
-    return tuple(map(int, samples[-1][1:])) if samples else None, "LOAD_COMPLETE" in logs.splitlines()
+    traffic = [json.loads(line[8:]) for line in logs.splitlines() if line.startswith("TRAFFIC ")]
+    return (tuple(map(int, samples[-1][1:])) if samples else None,
+            "LOAD_COMPLETE" in logs.splitlines(), traffic[-1] if traffic else None)
 
 
 def emit(phase, s, probe=None):
@@ -131,7 +109,7 @@ def emit(phase, s, probe=None):
                       "placement": s["placement"], "health": probe}), flush=True)
 
 
-def run(name, duration, workers, commit):
+def run(name, duration, workers, commit, qps=900):
     baseline = snapshot()
     if (not converged(baseline) or not balanced(baseline) or baseline["ready"] != 2
             or baseline["min"] != 2 or baseline["max"] != 6 or baseline["target"] != 70
@@ -148,13 +126,20 @@ def run(name, duration, workers, commit):
     complete = False
     cleanup = False
     try:
-        kube("create", "-f", "-", payload=job_manifest(name, duration, workers))
+        kube("create", "-f", "-", payload=job_manifest(name, duration, workers, qps))
         created = True
         deadline = time.monotonic() + duration + 120
         while time.monotonic() < deadline:
             s = snapshot()
-            probe, complete = health(name)
+            probe, complete, traffic = health(name)
             emit("load", s, probe)
+            if traffic:
+                try:
+                    usage = kube("top", "pod", "-l", "job-name=" + name, "--no-headers").split()
+                    traffic["generator_cpu"] = usage[1] if len(usage) >= 3 else None
+                except subprocess.SubprocessError:
+                    traffic["generator_cpu"] = None
+                print(json.dumps({"phase": "traffic", **traffic}), flush=True)
             if s["image"] != baseline["image"] or s["nodes"] != baseline["nodes"]:
                 raise RuntimeError("Deployment or worker membership changed during test")
             if s["ready"] < 2 or (probe and probe[1]):
@@ -165,7 +150,7 @@ def run(name, duration, workers, commit):
             if job["status"].get("failed"):
                 raise RuntimeError("Load Job failed")
             if job["status"].get("succeeded"):
-                if not complete or not probe or probe[0] == 0:
+                if not complete or not probe or probe[0] == 0 or not traffic or traffic["requests"] == 0:
                     raise RuntimeError("Load completion or health evidence missing")
                 break
             time.sleep(15)
@@ -192,14 +177,15 @@ def run(name, duration, workers, commit):
         time.sleep(15)
     result = {"phase": "result", "peak_ready": peak, "balanced_scale_up": scaled_balanced,
               "scale_down": down, "cleanup": cleanup, "health_samples": probe[0],
-              "health_failures": probe[1], "passed": scaled_balanced and down and cleanup and probe[1] == 0}
+              "health_failures": probe[1], "traffic": traffic,
+              "passed": scaled_balanced and down and cleanup and probe[1] == 0 and traffic["errors"]/traffic["requests"] <= 0.01}
     print(json.dumps(result), flush=True)
     return 0 if result["passed"] else 2
 
 
 if __name__ == "__main__":
     try:
-        sys.exit(run(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]))
+        sys.exit(run(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], int(sys.argv[5])))
     except (RuntimeError, subprocess.SubprocessError, ValueError, KeyError) as exc:
         print(json.dumps({"phase": "error", "reason": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__}), flush=True)
         sys.exit(1)

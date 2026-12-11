@@ -22,8 +22,17 @@ class HPATest(unittest.TestCase):
         self.assertEqual(job["spec"]["ttlSecondsAfterFinished"], 120)
         pod = job["spec"]["template"]["spec"]
         self.assertFalse(pod["automountServiceAccountToken"])
-        self.assertEqual(pod["containers"][0]["resources"]["limits"]["cpu"], "500m")
+        self.assertEqual(pod["containers"][0]["resources"]["limits"]["cpu"], "1000m")
         self.assertEqual(job["metadata"]["namespace"], "devops")
+
+    def test_generator(self):
+        compile(remote.GENERATOR, "generator", "exec")
+        self.assertIn("HTTPConnection", remote.GENERATOR)
+        self.assertIn("LOAD_COMPLETE", remote.GENERATOR)
+        self.assertIn("next_slot", remote.GENERATOR)
+        job = remote.job_manifest("devops-hpa-abcdef123456", 300, 20, 900)
+        env = {e["name"]: e["value"] for e in job["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertEqual(env["QPS"], "900")
 
     def test_balanced(self):
         self.assertTrue(remote.balanced({"nodes":["a","b"],"placement":{"a":2,"b":1}}))
