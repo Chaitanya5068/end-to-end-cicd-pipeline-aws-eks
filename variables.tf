@@ -105,7 +105,7 @@ variable "expected_account_id" {
 variable "repository_branch" {
   description = "Reviewed Git branch used by the Jenkins SCM job"
   type        = string
-  default     = "feature/fully-automated-devops-platform"
+  default     = "main"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$", var.repository_branch)) && !strcontains(var.repository_branch, "..") && !strcontains(var.repository_branch, "//") && !endswith(var.repository_branch, "/") && !endswith(var.repository_branch, ".")

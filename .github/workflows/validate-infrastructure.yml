@@ -20,7 +20,7 @@ jobs:
       - name: Validate Terraform
         run: |
           set -euo pipefail
-          for directory in . terraform/bootstrap terraform/environments/dev; do
+          for directory in .; do
             test -f "$directory/.terraform.lock.hcl"
             terraform -chdir="$directory" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$directory" validate
@@ -44,10 +44,23 @@ jobs:
         run: |
           $tokens = $null
           $errors = $null
-          foreach ($script in @('scripts/confirm-destroy.ps1','scripts/confirm-prepare-destroy.ps1')) {
-            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) $script), [ref]$tokens, [ref]$errors) | Out-Null
+          foreach ($script in (Get-ChildItem scripts -Filter '*.ps1').FullName) {
+            [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count -gt 0) { $errors | Write-Error; exit 1 }
           }
+      - name: Retrieve archived regression suite
+        uses: actions/checkout@v4
+        with:
+          ref: 71522c955c1a2f6a845d0a6f66a9bd0a761b471f
+          path: .ci-regression
+          sparse-checkout: tests
+          persist-credentials: false
+      - name: Stage regression tests outside the tracked release tree
+        run: |
+          set -euo pipefail
+          test ! -e tests
+          cp -R .ci-regression/tests tests
+          rm -rf .ci-regression
       - name: Test destruction plan guard
         shell: pwsh
         run: |

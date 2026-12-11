@@ -12,7 +12,7 @@ for name in scripts:
     files[name] = (root / "scripts" / name).read_bytes()
 import base64
 encode = lambda data: base64.b64encode(data).decode()
-config = dict(enable_disaster_recovery=True, aws_region="us-east-1", eks_cluster_name="devops-abcdef123456-eks", ecr_repository_name="devops-abcdef123456-java-app", application_namespace="devops", logs_bucket_name="devops-abcdef123456-000000000000-logs", ec2_log_group="/devops-abcdef123456/ec2", repository_branch="feature/fully-automated-devops-platform", notification_topic_arn="arn:aws:sns:us-east-1:"+"0"*12+":devops-abcdef123456-pipeline")
+config = dict(enable_disaster_recovery=True, aws_region="us-east-1", eks_cluster_name="devops-abcdef123456-eks", ecr_repository_name="devops-abcdef123456-java-app", application_namespace="devops", logs_bucket_name="devops-abcdef123456-000000000000-logs", ec2_log_group="/devops-abcdef123456/ec2", repository_branch="main", notification_topic_arn="arn:aws:sns:us-east-1:"+"0"*12+":devops-abcdef123456-pipeline")
 jvars = dict(scripts={k: encode(v.replace(b"\r\n", b"\n")) for k,v in files.items()}, deployment_config=encode(json.dumps(config, separators=(",", ":")).encode()))
 paths = set()
 for pattern in re.findall(r'fileset\(path.module, "([^"]+)"\)', eks):
