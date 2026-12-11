@@ -126,8 +126,9 @@ module "eks" {
   aws_region  = var.aws_region
   name_prefix = local.name_prefix
 
-  cluster_name    = "${local.name_prefix}-eks"
-  cluster_version = var.eks_cluster_version
+  cluster_name          = "${local.name_prefix}-eks"
+  cluster_version       = var.eks_cluster_version
+  pinned_addon_versions = var.prepare_destroy ? var.destroy_addon_versions : {}
 
   vpc_id             = module.vpc.vpc_id
   private_subnet_ids = module.vpc.private_subnet_ids

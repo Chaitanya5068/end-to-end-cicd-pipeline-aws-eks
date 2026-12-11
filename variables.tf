@@ -143,3 +143,15 @@ variable "platform_ami_revision" {
     error_message = "AMI revision must be a nonnegative integer."
   }
 }
+
+variable "destroy_addon_versions" {
+  description = "Installed EKS add-on versions preserved during destruction preparation"
+  type        = map(string)
+  default     = {}
+}
+
+variable "destroy_dashboard_body" {
+  description = "Existing dashboard JSON preserved during destruction preparation"
+  type        = string
+  default     = null
+}

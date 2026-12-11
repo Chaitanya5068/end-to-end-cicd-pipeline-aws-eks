@@ -25,7 +25,8 @@ $names = @('TF_VAR_aws_access_key','TF_VAR_aws_secret_key','TF_VAR_aws_region',
     'TF_VAR_expected_account_id','TF_VAR_enable_infrastructure','TF_VAR_prepare_destroy',
     'TF_VAR_delete_log_archive','AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY',
     'TF_VAR_enable_cost_optimization','TF_VAR_daily_budget_usd','TF_VAR_monthly_budget_usd',
-    'TF_VAR_enable_notifications','TF_VAR_notification_email')
+    'TF_VAR_enable_notifications','TF_VAR_notification_email',
+    'TF_VAR_destroy_addon_versions','TF_VAR_destroy_dashboard_body')
 $previous = @{}
 foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 $temp = $null
@@ -95,6 +96,22 @@ try {
     if ($emails.Count -gt 1 -and $emails[0] -cne $emails[1]) { throw 'Original notification recipients disagree.' }
     $env:TF_VAR_notification_email = if ($emails.Count -gt 0) { $emails[0] } else { 'none' }
     Write-Host '[PASS] Required cost and notification inputs recovered from managed state'
+    # Preserve existing dashboard and EKS add-ons instead of updating them during teardown.
+    $dashboard = @($resources | Where-Object { $_.address -ceq 'aws_cloudwatch_dashboard.platform' })
+    if ($dashboard.Count -ne 1 -or [string]::IsNullOrWhiteSpace($dashboard[0].values.dashboard_body)) {
+        throw 'Existing dashboard body missing.'
+    }
+    $env:TF_VAR_destroy_dashboard_body = [string]$dashboard[0].values.dashboard_body
+    $versions = @{}
+    foreach ($name in @('vpc_cni','coredns','kube_proxy')) {
+        $addon = @($resources | Where-Object { $_.address -ceq ('module.eks.aws_eks_addon.' + $name) })
+        if ($addon.Count -ne 1 -or [string]::IsNullOrWhiteSpace($addon[0].values.addon_version)) {
+            throw "Installed EKS add-on version missing: $name"
+        }
+        $versions[$name] = [string]$addon[0].values.addon_version
+    }
+    $env:TF_VAR_destroy_addon_versions = $versions | ConvertTo-Json -Compress
+    Write-Host '[PASS] Existing dashboard and EKS add-on versions preserved'
     Write-Host 'Export required logs and release archives before proceeding. External backups must remain protected.'
     if ((Read-Host 'Type DELETE-ARCHIVE to authorize deletion of the workload log bucket') -cne 'DELETE-ARCHIVE') {
         throw 'Archive deletion not approved. Use the manual retention procedure instead.'

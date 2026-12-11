@@ -129,7 +129,7 @@ locals {
 
 resource "aws_cloudwatch_dashboard" "platform" {
   dashboard_name = local.dashboard_name
-  dashboard_body = local.dashboard_body
+  dashboard_body = var.prepare_destroy && var.destroy_dashboard_body != null ? var.destroy_dashboard_body : local.dashboard_body
 }
 
 output "cloudwatch_dashboard_name" {
