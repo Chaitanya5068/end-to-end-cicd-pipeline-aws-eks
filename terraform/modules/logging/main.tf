@@ -54,7 +54,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
   }
 
   dynamic "rule" {
-    for_each = toset(["application/", "cicd/", "cloudwatch/"])
+    for_each = toset(["application/", "cicd/", "cloudwatch/", "cost/"])
     content {
       id     = "expire-${trim(rule.value, "/")}"
       status = "Enabled"

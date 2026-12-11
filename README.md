@@ -14,6 +14,7 @@ Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap i
 - [Validation and acceptance checklist](docs/validation.md)
 - [Safe destruction](docs/safe-destruction.md)
 - [Optional Jenkins email notifications](docs/notifications.md)
+- [Optional cost optimization](docs/cost-optimization.md)
 
 ## Technology stack
 
