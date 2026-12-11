@@ -165,6 +165,31 @@ try {
     if ((Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash -ne $planHash) {
         throw 'Saved plan changed after review.'
     }
+    # A nonempty managed vault must not cause a late partial destroy.
+    $backupPlan = @($managed | Where-Object { $_.address -ceq 'module.disaster_recovery[0].aws_backup_plan.daily' })
+    if ($backupPlan.Count -gt 0) {
+        if ($backupPlan.Count -ne 1 -or @($managed | Where-Object { $_.address -ceq 'module.disaster_recovery[0].aws_backup_selection.jenkins[0]' }).Count -ne 0) {
+            throw 'Backup selection must be removed in preparation.'
+        }
+        $vault = [string]$current.recovery_backup_vault.value
+        $volume = [string]$current.recovery_volume_arn.value
+        $backupPlanId = [string]$current.recovery_backup_plan_id.value
+        if (-not $vault -or -not $volume -or -not $backupPlanId -or $backupPlan[0].values.id -cne $backupPlanId) {
+            throw 'Backup recovery identity missing or mismatched.'
+        }
+        $owned = @($managed | Where-Object { $_.address -ceq 'module.disaster_recovery[0].aws_backup_vault.recovery[0]' })
+        $backupArgs = @((Join-Path $root 'scripts/recovery.py'), '--region', $region, '--account', $expectedAccountId,
+            '--deployment', $id, 'check-teardown', '--vault', $vault, '--volume', $volume, '--plan', $backupPlanId)
+        if ($owned.Count -eq 1) {
+            if ($owned[0].values.name -cne $vault -or $owned[0].values.force_destroy -ne $false) { throw 'Backup vault identity or protection mismatch.' }
+            $backupArgs += '--owned'
+        }
+        python @backupArgs
+        if ($LASTEXITCODE -ne 0) { throw 'Backup teardown check failed; preserve recovery points and resolve before destruction.' }
+    }
+    if ((Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash -ne $planHash) {
+        throw 'Saved plan changed after review.'
+    }
     terraform apply -input=false $resolved
     if ($LASTEXITCODE -ne 0) {
         throw 'Terraform destruction failed; preserve state and inspect remaining resources.'

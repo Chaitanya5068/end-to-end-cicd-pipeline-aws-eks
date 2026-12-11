@@ -126,6 +126,11 @@ This project uses billable EKS, EC2, EBS, NAT Gateway, ALB, public IPv4, logging
 - [AWS console access](docs/secure-browser-access.md)
 - [Retired legacy recovery reference](docs/legacy-deployment.md)
 
+- [Pipeline email notifications](docs/notifications.md)
+- [Cost optimization](docs/cost-optimization.md)
+- [Cluster Autoscaler](docs/autoscaling.md)
+- [Disaster recovery](docs/disaster-recovery.md)
+
 ## Validation status
 
 GitHub Actions validates Terraform with committed provider locks, bootstrap payloads, automation safeguards, Helm and Maven. See the latest branch workflow for the exact result; CI does not provision AWS resources. See the acceptance checklist for remaining live evidence.

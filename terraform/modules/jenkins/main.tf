@@ -32,14 +32,15 @@ locals {
     templatefile("${path.module}/user-data.sh.tftpl", {
       scripts = local.installation_scripts
       deployment_config = base64encode(jsonencode({
-        aws_region             = var.aws_region
-        eks_cluster_name       = var.eks_cluster_name
-        ecr_repository_name    = var.ecr_repository_name
-        application_namespace  = var.application_namespace
-        logs_bucket_name       = var.logs_bucket_name
-        ec2_log_group          = var.ec2_log_group
-        repository_branch      = var.repository_branch
-        notification_topic_arn = var.notification_topic_arn
+        aws_region               = var.aws_region
+        eks_cluster_name         = var.eks_cluster_name
+        ecr_repository_name      = var.ecr_repository_name
+        application_namespace    = var.application_namespace
+        logs_bucket_name         = var.logs_bucket_name
+        ec2_log_group            = var.ec2_log_group
+        repository_branch        = var.repository_branch
+        notification_topic_arn   = var.notification_topic_arn
+        enable_disaster_recovery = var.enable_disaster_recovery
       }))
     }),
     "\r\n",

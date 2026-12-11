@@ -32,3 +32,7 @@ output "instance_type" {
   description = "Jenkins instance type"
   value       = aws_instance.jenkins.instance_type
 }
+
+output "root_volume_id" {
+  value = aws_instance.jenkins.root_block_device[0].volume_id
+}

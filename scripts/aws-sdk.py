@@ -85,7 +85,7 @@ def main():
     config.add_argument("path", type=Path)
     field = sub.add_parser("eks-field")
     field.add_argument("cluster")
-    field.add_argument("field", choices=("status", "endpoint", "certificateAuthority.data",
+    field.add_argument("field", choices=("status", "version", "endpoint", "certificateAuthority.data",
                                          "resourcesVpcConfig.vpcId", "resourcesVpcConfig.endpointPrivateAccess",
                                          "resourcesVpcConfig.endpointPublicAccess"))
     cleanup = sub.add_parser("vpc-load-balancers")

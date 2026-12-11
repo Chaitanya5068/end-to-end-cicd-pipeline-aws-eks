@@ -78,3 +78,6 @@ Desktop.ini
 # Python test artifacts
 __pycache__/
 *.py[cod]
+
+# Sensitive recovery downloads
+*.tar.gz

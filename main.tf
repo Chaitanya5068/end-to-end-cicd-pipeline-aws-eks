@@ -85,9 +85,10 @@ module "jenkins" {
 
   iam_instance_profile_name = module.iam.jenkins_instance_profile_name
 
-  logs_bucket_name       = module.logging.bucket_name
-  ec2_log_group          = aws_cloudwatch_log_group.runtime["ec2"].name
-  notification_topic_arn = var.enable_notifications ? module.notifications[0].topic_arn : ""
+  logs_bucket_name         = module.logging.bucket_name
+  ec2_log_group            = aws_cloudwatch_log_group.runtime["ec2"].name
+  notification_topic_arn   = var.enable_notifications ? module.notifications[0].topic_arn : ""
+  enable_disaster_recovery = var.enable_disaster_recovery
 
   scripts_directory = "${path.module}/scripts"
 

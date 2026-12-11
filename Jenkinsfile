@@ -343,6 +343,10 @@ pipeline {
                 }
                 echo "Deployed image: ${env.IMAGE_URI}"
                 echo "Application version: ${env.APP_VERSION}"
+                // Archive only after deployment and smoke verification succeeded.
+                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                    sh 'timeout 300 python3 scripts/backup-release.py'
+                }
             }
         }
     }

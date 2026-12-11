@@ -31,6 +31,7 @@ resource "aws_iam_role_policy" "jenkins_archive" {
       Action = ["s3:PutObject", "s3:AbortMultipartUpload"]
       Resource = [
         "${module.logging.bucket_arn}/cicd/*",
+        "${module.logging.bucket_arn}/recovery/releases/*",
         "${module.logging.bucket_arn}/infrastructure/ec2/*"
       ]
     }]

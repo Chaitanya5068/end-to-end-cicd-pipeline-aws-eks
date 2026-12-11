@@ -53,6 +53,23 @@ resource "aws_s3_bucket_lifecycle_configuration" "logs" {
     }
   }
 
+  rule {
+    id     = "expire-recovery-releases"
+    status = "Enabled"
+
+    filter {
+      prefix = "recovery/releases/"
+    }
+
+    expiration {
+      days = 7
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 1
+    }
+  }
+
   dynamic "rule" {
     for_each = toset(["application/", "cicd/", "cloudwatch/", "cost/"])
     content {

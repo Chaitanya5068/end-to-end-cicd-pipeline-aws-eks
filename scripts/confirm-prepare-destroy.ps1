@@ -83,6 +83,9 @@ if ($archive.Count -ne 1 -or $archive[0].values.bucket -cne $current.logs_bucket
 $create = @('aws_ssm_association.stop_jenkins[0]', 'aws_ssm_association.prepare_destroy[0]')
 $delete = @('aws_ssm_association.eks_ready[0]', 'aws_ssm_association.monitoring_ready[0]',
     'aws_ssm_association.initial_build[0]', 'aws_ssm_association.application_ready[0]')
+# The exact backup assignment may be removed to stop new scheduled jobs.
+$backupSelection = 'module.disaster_recovery[0].aws_backup_selection.jenkins[0]'
+if ($expected.Contains($backupSelection)) { $delete += $backupSelection }
 $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
 $remaining = Get-Addresses $live
 foreach ($change in $plan.resource_changes) {

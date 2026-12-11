@@ -96,3 +96,8 @@ variable "notification_topic_arn" {
   type        = string
   default     = ""
 }
+
+variable "enable_disaster_recovery" {
+  type    = bool
+  default = false
+}

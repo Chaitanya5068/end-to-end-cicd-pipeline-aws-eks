@@ -109,6 +109,11 @@ class SDKTests(unittest.TestCase):
         self.assertEqual(json.loads(self.invoke(session, "vpc-load-balancers", "vpc-fixture")),
                          ["lb", "tg", "classic"])
 
+    def test_eks_version_field(self):
+        session = Mock()
+        session.client.return_value.describe_cluster.return_value = {"cluster": {"version": "1.36"}}
+        self.assertEqual(self.invoke(session, "eks-field", "fixture", "version"), "1.36")
+
     def test_ssm_parameter(self):
         session = Mock()
         self.invoke(session, "put-parameter", "/fixture/url", "http://example.test")
