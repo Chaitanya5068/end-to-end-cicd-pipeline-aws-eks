@@ -13,3 +13,7 @@ For testing, invoke the Lambda manually from the console with {"mode":"hourly"} 
 The checked-in ZIP is a deterministic single-file uncompressed Lambda package; CI verifies it contains exactly the current Python source. No additional Terraform provider or local build command is required.
 
 Live AWS budgets, anomaly alerts and delivery still require acceptance testing.
+
+## Existing monitor recovery
+
+If AWS reports a dimensional monitor limit, do not delete an account monitor. Obtain the existing AWS Services monitor ARN from Cost Management or `python scripts/aws-sdk.py --region us-east-1 service-anomaly-monitor` with authorized SDK credentials. Set the optional `TF_VAR_existing_cost_anomaly_monitor_arn` process environment variable to that ARN before planning and applying. Keep this value for subsequent plans and cleanup. The shared monitor remains unmanaged by this stack. If the failed creation left a monitor in Terraform state, stop and inspect before changing configuration. Never import or delete a shared monitor merely to resolve a limit. SNS policies use explicit topic-supported actions, not sns:*.

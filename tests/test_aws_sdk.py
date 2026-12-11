@@ -27,6 +27,20 @@ class SDKTests(unittest.TestCase):
             sdk.main()
         return out.getvalue().strip()
 
+    def test_service_anomaly_monitor(self):
+        session = Mock()
+        ce = session.client.return_value
+        ce.get_anomaly_monitors.side_effect = [
+            {"AnomalyMonitors": [{"MonitorType": "CUSTOM"}], "NextPageToken": "next"},
+            {"AnomalyMonitors": [{"MonitorType": "DIMENSIONAL", "MonitorDimension": "SERVICE", "MonitorArn": "fixture-arn"}]},
+        ]
+        self.assertEqual(self.invoke(session, "service-anomaly-monitor"), "fixture-arn")
+        ce.get_anomaly_monitors.assert_called_with(NextPageToken="next")
+        ce.get_anomaly_monitors.side_effect = None
+        ce.get_anomaly_monitors.return_value = {"AnomalyMonitors": []}
+        with self.assertRaises(ValueError):
+            self.invoke(session, "service-anomaly-monitor")
+
     def test_identity(self):
         session = Mock()
         session.client.return_value.get_caller_identity.return_value = {"Account": "0" * 12}

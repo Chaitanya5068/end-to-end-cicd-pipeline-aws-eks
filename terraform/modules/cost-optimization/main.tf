@@ -33,7 +33,7 @@ resource "aws_sns_topic_policy" "cost" {
         Sid       = "AccountOwner"
         Effect    = "Allow"
         Principal = { AWS = "arn:aws:iam::${var.account_id}:root" }
-        Action    = "sns:*"
+        Action    = ["sns:GetTopicAttributes", "sns:SetTopicAttributes", "sns:AddPermission", "sns:RemovePermission", "sns:DeleteTopic", "sns:Subscribe", "sns:ListSubscriptionsByTopic", "sns:Publish"]
         Resource  = aws_sns_topic.cost.arn
       },
       {
