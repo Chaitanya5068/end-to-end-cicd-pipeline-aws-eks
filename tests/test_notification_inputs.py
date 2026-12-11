@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 import unittest
 
+from terraform_sections import terraform_section
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -12,7 +14,7 @@ class NotificationInputsTest(unittest.TestCase):
     def test_required_inputs_and_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            declarations = (ROOT / "notifications.tf").read_text().split('module "notifications"')[0]
+            declarations = terraform_section(ROOT, "notifications.tf").split('module "notifications"')[0]
             (root / "main.tf").write_text(declarations + '\noutput "enabled" { value = var.enable_notifications }\n')
             env = {k: v for k, v in os.environ.items() if not k.startswith(("TF_VAR_", "TF_CLI_ARGS", "TF_LOG"))}
             env.pop("TF_DATA_DIR", None)

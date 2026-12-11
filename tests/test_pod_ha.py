@@ -3,6 +3,8 @@ from pathlib import Path
 import unittest
 import ast
 
+from terraform_sections import terraform_section
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("ha", ROOT / "scripts/pod-ha.py")
 ha = importlib.util.module_from_spec(spec)
@@ -54,4 +56,4 @@ class PodHATest(unittest.TestCase):
         self.assertEqual(deployment.count("matchLabelKeys:\n            - pod-template-hash"), 2)
         self.assertIn("maxUnavailable: 0", deployment)
         self.assertIn("minAvailable: 1", (ROOT / "kubernetes/pdb.yaml").read_text())
-        self.assertNotIn("scripts/pod-ha.py", (ROOT / "eks-bootstrap.tf").read_text())
+        self.assertNotIn("scripts/pod-ha.py", terraform_section(ROOT, "eks-bootstrap.tf"))

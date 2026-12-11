@@ -4,6 +4,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
+from terraform_sections import terraform_section
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("eks_context", ROOT / "scripts/eks-context.py")
 eks = importlib.util.module_from_spec(SPEC)
@@ -90,4 +92,4 @@ class ContextTest(unittest.TestCase):
         ssm.cancel_command.assert_called_once_with(CommandId="fixture", InstanceIds=[TARGET])
 
     def test_not_bootstrap_asset(self):
-        self.assertNotIn("scripts/eks-context.py", (ROOT / "eks-bootstrap.tf").read_text())
+        self.assertNotIn("scripts/eks-context.py", terraform_section(ROOT, "eks-bootstrap.tf"))

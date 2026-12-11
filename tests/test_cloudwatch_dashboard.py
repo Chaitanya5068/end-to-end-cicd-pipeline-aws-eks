@@ -6,12 +6,14 @@ import subprocess
 import tempfile
 import unittest
 
+from terraform_sections import terraform_section
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class CloudWatchDashboardTest(unittest.TestCase):
     def test_dashboard_rendering(self):
-        source = (ROOT / "cloudwatch-dashboard.tf").read_text()
+        source = terraform_section(ROOT, "cloudwatch-dashboard.tf")
         source = source[source.index("locals {"):source.index('resource "aws_cloudwatch_dashboard"')]
         replacements = {
             "local.name_prefix": '"fixture"',

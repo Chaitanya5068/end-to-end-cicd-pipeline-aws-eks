@@ -1,12 +1,14 @@
 from pathlib import Path
 import unittest
 
+from terraform_sections import terraform_section
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class AutoscalerConfigurationTests(unittest.TestCase):
     def test_default_capacity_and_no_prompt(self):
-        config = (ROOT / "autoscaler.tf").read_text()
+        config = terraform_section(ROOT, "autoscaler.tf")
         self.assertRegex(config, r"default\s*=\s*true")
         self.assertRegex(config, r"node_min_size\s*=\s*2")
         self.assertRegex(config, r"node_desired_size\s*=\s*2")
@@ -16,7 +18,7 @@ class AutoscalerConfigurationTests(unittest.TestCase):
         self.assertIn("scaling_config[0].desired_size", node)
 
     def test_quota_checks_maximum_not_initial_capacity(self):
-        preflight = (ROOT / "preflight.tf").read_text()
+        preflight = terraform_section(ROOT, "preflight.tf")
         self.assertIn("min(4, local.affordable_workers)", preflight)
         self.assertIn("local.other_vcpus", preflight)
         self.assertIn("min(local.node_max_size, local.existing_workers)", preflight)
@@ -40,7 +42,7 @@ class AutoscalerConfigurationTests(unittest.TestCase):
         import tempfile
 
         # Exercise the exact quota expressions from production HCL in isolation.
-        preflight = (ROOT / "preflight.tf").read_text()
+        preflight = terraform_section(ROOT, "preflight.tf")
         formula = preflight[preflight.index("  credited_vcpus ="):preflight.index("  required_vcpus =")]
         formula = formula.replace("data.aws_servicequotas_service_quota.ec2.value", "var.quota")
         formula = formula.replace("var.additional_update_vcpus", "var.reserve")

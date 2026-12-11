@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
+from terraform_sections import terraform_section
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("recovery", ROOT / "scripts/recovery.py")
 recovery = importlib.util.module_from_spec(spec)
@@ -112,7 +114,7 @@ class RecoveryTests(unittest.TestCase):
             self.assertFalse(path.exists())
 
     def test_defaults_and_guard(self):
-        root = (ROOT / "disaster-recovery.tf").read_text()
+        root = terraform_section(ROOT, "disaster-recovery.tf")
         module = (ROOT / "terraform/modules/disaster-recovery/main.tf").read_text()
         self.assertRegex(root, r"default\s*=\s*true")
         self.assertIn("force_destroy = false", module)

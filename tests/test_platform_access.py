@@ -6,12 +6,14 @@ import subprocess
 import tempfile
 import unittest
 
+from terraform_sections import terraform_section
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class PlatformAccessTest(unittest.TestCase):
     def test_access_outputs(self):
-        source = (ROOT / "platform-access.tf").read_text()
+        source = terraform_section(ROOT, "platform-access.tf")
         # Substitute only external resource references; exercise real locals and outputs.
         for old, new in {
             "nonsensitive(data.aws_ssm_parameter.application_url[0].value)": '"http://app.example.invalid"',
