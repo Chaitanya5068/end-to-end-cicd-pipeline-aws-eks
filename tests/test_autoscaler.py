@@ -35,12 +35,13 @@ class AutoscalerConfigurationTests(unittest.TestCase):
 
     def test_quota_formula_with_terraform(self):
         import json
+        import os
         import subprocess
         import tempfile
 
         # Exercise the exact quota expressions from production HCL in isolation.
         preflight = (ROOT / "preflight.tf").read_text()
-        formula = preflight[preflight.index("  credited_vcpus ="):preflight.index("  # Recheck the pinned maximum")]
+        formula = preflight[preflight.index("  credited_vcpus ="):preflight.index("  required_vcpus =")]
         formula = formula.replace("data.aws_servicequotas_service_quota.ec2.value", "var.quota")
         formula = formula.replace("var.additional_update_vcpus", "var.reserve")
         formula = formula.replace("var.enable_cluster_autoscaler", "var.enabled")
@@ -51,7 +52,18 @@ class AutoscalerConfigurationTests(unittest.TestCase):
         locals_text = "\n".join("  " + n + " = var." + n for n in names)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
-            (path / "main.tf").write_text(declarations + "\nlocals {\n" + locals_text + "\n" + formula + "\n}\n")
+            (path / "main.tf").write_text(declarations + "\nlocals {\n" + locals_text + "\n" + formula + "\n}\n" + 'output "capacity" { value = [local.affordable_workers, local.capacity_ceiling] }\n')
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("TF_VAR_", "TF_CLI_ARGS", "TF_LOG"))}
+            env.pop("TF_DATA_DIR", None)
+            env["TF_IN_AUTOMATION"] = "1"
+
+            def tf(*args):
+                result = subprocess.run(["terraform", *args], cwd=path, env=env,
+                                        capture_output=True, text=True, timeout=60)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return result.stdout
+
+            tf("init", "-backend=false", "-input=false", "-no-color")
             scenarios = [
                 # quota, unrelated usage, existing platform/worker counts, reserve, enabled, affordable, ceiling
                 (8, 0, 0, 0, 0, 0, True, 2, 2),
@@ -70,8 +82,6 @@ class AutoscalerConfigurationTests(unittest.TestCase):
                                   existing_bootstrap=b, existing_workers=w,
                                   jenkins_vcpus=2, worker_vcpus=2, node_min_size=2)
                     (path / "terraform.tfvars.json").write_text(json.dumps(values))
-                    result = subprocess.run(["terraform", "console", "-no-color"], cwd=path,
-                                            input="jsonencode([local.affordable_workers, local.capacity_ceiling])\n",
-                                            capture_output=True, text=True, timeout=30)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual(json.loads(json.loads(result.stdout.strip())), [affordable, ceiling])
+                    tf("plan", "-input=false", "-no-color", "-out=quota.tfplan")
+                    plan = json.loads(tf("show", "-json", "quota.tfplan"))
+                    self.assertEqual(plan["planned_values"]["outputs"]["capacity"]["value"], [affordable, ceiling])
