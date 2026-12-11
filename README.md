@@ -6,7 +6,7 @@ A portfolio DevOps platform that automates AWS infrastructure provisioning, Java
 
 ## Architecture
 
-![Overall AWS EKS project architecture](docs/images/project-architecture.svg)
+![Overall AWS EKS project architecture](docs/images/project-architecture.webp)
 
 Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap instance, EKS managed worker group, ECR repository, IAM roles and centralized log archive. Jenkins builds and tests the Spring Boot application, checks code quality and container security, then deploys to private EKS workers behind a public application ALB.
 
@@ -33,7 +33,7 @@ Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap i
 
 ## Project workflow
 
-![End-to-end project lifecycle](docs/images/project-workflow.svg)
+![End-to-end project lifecycle](docs/images/project-workflow.webp)
 
 For the individual CI/CD, Terraform, monitoring, autoscaling and advanced automation diagrams, see the [DevOps workflow documentation](docs/workflows.md).
 
