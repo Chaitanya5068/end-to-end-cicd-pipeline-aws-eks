@@ -42,8 +42,8 @@ def ask(label, valid, default=None, secret=False):
         print("[ERROR] Invalid or empty value. Please enter again.")
 
 
-def yesno(label, default="yes"):
-    return ask(label, lambda v: v.lower() in ("yes", "no", "y", "n"), default).lower() in ("yes", "y")
+def yesno(label):
+    return ask(label + " [yes/no]", lambda v: v.lower() in ("yes", "no", "y", "n")).lower() in ("yes", "y")
 
 
 def valid_budget(value):
@@ -137,15 +137,15 @@ def collect(env):
     if cost and email == "none":
         email = ask("Cost alert email", lambda v: bool(EMAIL.fullmatch(v)))
         print("[PASS] Email provided: " + email)
-    daily = ask("Daily Budget USD", valid_budget, "5") if cost else "0"
-    monthly = ask("Monthly Budget USD", valid_budget, "20") if cost else "0"
+    daily = ask("Daily Budget USD [ex; 5]", valid_budget) if cost else "0"
+    monthly = ask("Monthly Budget USD [ex; 20]", valid_budget) if cost else "0"
     print("\n[PASS] All required inputs provided")
     print("Region: " + region + " | Account: ********" + account[-4:])
     print("Access key: ****************" + access[-4:] + " | Secret: [PROTECTED]")
     print("SNS: " + ("enabled" if notifications else "disabled") + " | Email: " + email)
     print("Cost alerts: " + ("enabled" if cost else "disabled") + f" | Daily: USD {daily} | Monthly: USD {monthly}")
     print("Budget alerts are not spending limits. Review Terraform's actual resource changes.")
-    if not yesno("Proceed with Terraform?", "no"):
+    if not yesno("Proceed with Terraform?"):
         return None
     return dict(zip(INPUTS, (region, access, secret, "true",
                              str(notifications).lower(), email, str(cost).lower(),

@@ -25,6 +25,18 @@ class DeployTest(unittest.TestCase):
             self.assertEqual(deploy.ask("Region", lambda v: bool(deploy.REGION.fullmatch(v)),
                                         "us-east-1"), "us-east-1")
 
+    def test_explicit_yesno_and_budget_examples(self):
+        with patch("builtins.input", side_effect=["", "yes"]) as prompt:
+            self.assertTrue(deploy.yesno("Enable SNS Notifications"))
+            self.assertEqual(prompt.call_count, 2)
+            prompt.assert_called_with("Enable SNS Notifications [yes/no]: ")
+        for label, amount in (("Daily Budget USD [ex; 5]", "5"),
+                              ("Monthly Budget USD [ex; 20]", "20")):
+            with patch("builtins.input", side_effect=["", amount]) as prompt:
+                self.assertEqual(deploy.ask(label, deploy.valid_budget), amount)
+                self.assertEqual(prompt.call_count, 2)
+                prompt.assert_called_with(label + ": ")
+
     def test_secret_does_not_fallback_to_echo(self):
         def unsafe(_):
             warnings.warn("fixture", getpass.GetPassWarning)
