@@ -132,6 +132,12 @@ try {
     Write-Host '[PASS] No managed resources remain in Terraform state'
     Write-Host '[REQUIRED] Verify residual AWS resources, retained backups and charges in the console.'
 } finally {
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
+    foreach ($name in $names) {
+        if ($null -eq $previous[$name]) {
+            Remove-Item -LiteralPath ('Env:' + $name) -ErrorAction SilentlyContinue
+        } else {
+            [Environment]::SetEnvironmentVariable($name, [string]$previous[$name], 'Process')
+        }
+    }
     if ($temp -and (Test-Path -LiteralPath $temp)) { Remove-Item -LiteralPath $temp -Recurse -Force }
 }
