@@ -35,49 +35,7 @@ Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap i
 
 ![End-to-end project lifecycle](docs/images/project-workflow.svg)
 
-## CI/CD workflow
-
-![Jenkins CI/CD stages and quality gates](docs/images/cicd-workflow.svg)
-
-## DevOps tool workflows
-
-<details>
-<summary><strong>Terraform infrastructure automation</strong></summary>
-
-![Terraform provisioning and readiness workflow](docs/images/terraform-workflow.svg)
-
-[Deployment runbook](docs/deployment.md)
-
-</details>
-
-<details>
-<summary><strong>Monitoring and centralized logging</strong></summary>
-
-![Prometheus, Grafana, CloudWatch and S3 workflow](docs/images/monitoring-workflow.svg)
-
-[Monitoring guide](docs/monitoring-setup.md) · [Logging guide](docs/centralized-logging.md)
-
-</details>
-
-<details>
-<summary><strong>Kubernetes autoscaling</strong></summary>
-
-![HPA and Cluster Autoscaler workflow](docs/images/autoscaling-workflow.svg)
-
-[Autoscaling guide](docs/autoscaling.md)
-
-</details>
-
-<details>
-<summary><strong>Advanced AWS automation</strong></summary>
-
-![Cost optimization, email notifications and disaster recovery workflows](docs/images/advanced-automation.svg)
-
-[Cost optimization](docs/cost-optimization.md) · [Notifications](docs/notifications.md) · [Disaster recovery](docs/disaster-recovery.md)
-
-</details>
-
-These diagrams show the implemented logical design, including optional features; they are not evidence of full live acceptance.
+For the individual CI/CD, Terraform, monitoring, autoscaling and advanced automation diagrams, see the [DevOps workflow documentation](docs/workflows.md).
 
 ## Project highlights
 
