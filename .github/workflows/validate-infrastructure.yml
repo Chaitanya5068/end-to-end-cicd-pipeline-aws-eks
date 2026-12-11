@@ -51,7 +51,7 @@ jobs:
       - name: Retrieve archived regression suite
         uses: actions/checkout@v4
         with:
-          ref: 71522c955c1a2f6a845d0a6f66a9bd0a761b471f
+          ref: d5cfb80c4f2baa01943335f92a8762c3973d96a4
           path: .ci-regression
           sparse-checkout: tests
           persist-credentials: false

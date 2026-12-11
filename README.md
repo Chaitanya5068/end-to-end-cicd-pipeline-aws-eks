@@ -86,6 +86,21 @@ The public demonstration uses HTTP. Administrative services and Actuator endpoin
 | .github/workflows/ | CI validation |
 | docs/ | Operational documentation |
 
+### Root Terraform configuration
+
+The active root is consolidated into eight files. All declarations remain in the same root module; module paths and resource addresses are unchanged.
+
+| File | Responsibility |
+|---|---|
+| `main.tf` | Core modules, AMI selection and preflight |
+| `platform.tf` | EKS bootstrap, readiness and platform access |
+| `monitoring.tf` | Logging, delivery and CloudWatch dashboard |
+| `automation.tf` | Autoscaling, cost controls, notifications and backup |
+| `cleanup.tf` | Guarded destruction preparation |
+| `providers.tf` | Provider configuration and version constraints |
+| `variables.tf` | Runtime input declarations |
+| `outputs.tf` | Platform outputs |
+
 ## Operating the platform
 
 The current deployment workflow requires only Git, Terraform, PowerShell and a browser locally. The cloud hosts install the other tools. Guarded destruction additionally requires Python 3 and Boto3. AWS CLI is not required for supported root-stack operations. Optional local application development with Java 21 and Maven is separate from infrastructure deployment.

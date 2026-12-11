@@ -43,7 +43,7 @@ No checkbox should be marked as passed on the basis of offline CI alone.
 
 ## Release tree regression coverage
 
-Standalone tests are archived at commit `71522c9` and staged temporarily by CI against the current source tree. Maven application tests remain tracked. Legacy Terraform roots are archived, not destroyed or migrated. New regression tests require an updated reviewed archive pin.
+Standalone tests are archived at commit `d5cfb80` and staged temporarily by CI against the current source tree. Maven application tests remain tracked. Legacy Terraform roots are archived, not destroyed or migrated. New regression tests require an updated reviewed archive pin.
 
 ## Release decision
 

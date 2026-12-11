@@ -5,7 +5,11 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 jenkins = (root / "terraform/modules/jenkins/main.tf").read_text()
-eks = (root / "eks-bootstrap.tf").read_text()
+platform = (root / "platform.tf").read_text(encoding="utf-8")
+start, end = "# BEGIN SOURCE: eks-bootstrap.tf\n", "# END SOURCE: eks-bootstrap.tf\n"
+if platform.count(start) != 1 or platform.count(end) != 1:
+    raise SystemExit("Missing or duplicate EKS bootstrap section")
+eks = platform.split(start, 1)[1].split(end, 1)[0]
 scripts = re.findall(r'"([^"]+\.(?:sh|py))"', jenkins.split("installation_scripts")[0])
 files = {}
 for name in scripts:
