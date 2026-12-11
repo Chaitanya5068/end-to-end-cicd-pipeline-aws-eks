@@ -21,15 +21,44 @@ def identity(session, account):
 
 
 def pages(client, operation, **kwargs):
-    for page in client.get_paginator(operation).paginate(**kwargs):
+    # Some Backup SDK operations expose NextToken without a paginator model.
+    if client.can_paginate(operation):
+        yield from client.get_paginator(operation).paginate(**kwargs)
+        return
+    seen = set()
+    while True:
+        page = getattr(client, operation)(**kwargs)
         yield page
+        token = page.get("NextToken")
+        if not token:
+            return
+        if token in seen:
+            raise ValueError("Repeated pagination token")
+        seen.add(token)
+        kwargs = {**kwargs, "NextToken": token}
 
 
 def check_teardown(backup, vault, volume, owned, plan_id):
     # Refuse even if an unexpected selection or running job was added manually.
-    selections = list(pages(backup, "list_backup_selections", BackupPlanId=plan_id))
-    if any(p["BackupSelectionsList"] for p in selections):
-        raise ValueError("Backup plan still has active selections")
+    if plan_id:
+        selections = list(pages(backup, "list_backup_selections", BackupPlanId=plan_id))
+        if any(p["BackupSelectionsList"] for p in selections):
+            raise ValueError("Backup plan still has active selections")
+    else:
+        # A missing state address alone does not prove the plan disappeared.
+        prefix = vault.removesuffix("-recovery")
+        for page in pages(backup, "list_backup_plans"):
+            if any(p.get("BackupPlanName") == prefix + "-daily" for p in page["BackupPlansList"]):
+                raise ValueError("Project backup plan still exists")
+    if owned and not plan_id:
+        try:
+            backup.describe_backup_vault(BackupVaultName=vault)
+        except backup.exceptions.ResourceNotFoundException:
+            # Even if vault is gone, verify no active jobs for the protected volume.
+            for page in pages(backup, "list_backup_jobs", ByResourceArn=volume):
+                if any(j.get("State") not in TERMINAL for j in page["BackupJobs"]):
+                    raise ValueError("Backup job still active")
+            return
     for page in pages(backup, "list_backup_jobs", ByBackupVaultName=vault):
         for job in page["BackupJobs"]:
             if (owned or job.get("ResourceArn") == volume) and job.get("State") not in TERMINAL:
@@ -143,7 +172,9 @@ def main():
     guard = sub.add_parser("check-teardown")
     guard.add_argument("--vault", required=True)
     guard.add_argument("--volume", required=True)
-    guard.add_argument("--plan", required=True)
+    plan = guard.add_mutually_exclusive_group(required=True)
+    plan.add_argument("--plan")
+    plan.add_argument("--plan-absent", action="store_true")
     guard.add_argument("--owned", action="store_true")
     for op in ("checkpoint", "restore-state", "download-release"):
         command = sub.add_parser(op)
@@ -163,6 +194,8 @@ def main():
     if args.operation == "check-teardown":
         if args.owned and args.vault != f"devops-{args.deployment}-recovery":
             raise ValueError("Owned vault identity mismatch")
+        if args.plan_absent and not args.owned:
+            raise ValueError("Plan-absent recovery is only for an owned vault")
         check_teardown(session.client("backup"), args.vault, args.volume, args.owned, args.plan)
         print("Backup teardown check passed.")
     elif args.operation == "checkpoint":

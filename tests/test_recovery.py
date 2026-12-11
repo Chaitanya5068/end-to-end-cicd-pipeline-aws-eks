@@ -16,7 +16,9 @@ spec.loader.exec_module(recovery)
 class RecoveryTests(unittest.TestCase):
     def backup(self, selections=(), jobs=(), points=()):
         client = Mock()
+        client.can_paginate.return_value = True
         values = {
+            "list_backup_plans": {"BackupPlansList": []},
             "list_backup_selections": {"BackupSelectionsList": list(selections)},
             "list_backup_jobs": {"BackupJobs": list(jobs)},
             "list_recovery_points_by_backup_vault": {"RecoveryPoints": list(points)},
@@ -27,6 +29,38 @@ class RecoveryTests(unittest.TestCase):
             return p
         client.get_paginator.side_effect = paginator
         return client
+
+    def test_manual_pagination(self):
+        client = Mock()
+        client.can_paginate.return_value = False
+        client.list_backup_selections.side_effect = [
+            {"BackupSelectionsList": [], "NextToken": "next"},
+            {"BackupSelectionsList": [{"SelectionId": "fixture"}]}]
+        pages = list(recovery.pages(client, "list_backup_selections", BackupPlanId="plan"))
+        self.assertEqual(len(pages), 2)
+        client.list_backup_selections.assert_called_with(BackupPlanId="plan", NextToken="next")
+
+    def test_repeated_token_refused(self):
+        client = Mock()
+        client.can_paginate.return_value = False
+        client.list_backup_selections.return_value = {"NextToken": "repeat"}
+        with self.assertRaises(ValueError):
+            list(recovery.pages(client, "list_backup_selections", BackupPlanId="plan"))
+
+    def test_plan_absent_still_checks_vault(self):
+        recovery.check_teardown(self.backup(), "devops-fixture-recovery", "volume", True, None)
+        with self.assertRaises(ValueError):
+            recovery.check_teardown(self.backup(points=[{}]), "devops-fixture-recovery", "volume", True, None)
+
+    def test_plan_absent_refuses_surviving_plan(self):
+        client = self.backup()
+        client.get_paginator.return_value = Mock()
+        p = Mock()
+        p.paginate.return_value = [{"BackupPlansList": [{"BackupPlanName": "devops-fixture-daily"}]}]
+        client.get_paginator.side_effect = None
+        client.get_paginator.return_value = p
+        with self.assertRaises(ValueError):
+            recovery.check_teardown(client, "devops-fixture-recovery", "volume", True, None)
 
     def test_owned_empty_vault(self):
         recovery.check_teardown(self.backup(), "vault", "volume", True, "plan")
