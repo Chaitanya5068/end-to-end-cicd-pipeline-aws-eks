@@ -42,6 +42,8 @@ spec:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: ScheduleAnyway
+          matchLabelKeys:
+            - pod-template-hash
           labelSelector:
             matchLabels:
               app: devops-java-app
@@ -51,6 +53,8 @@ spec:
           whenUnsatisfiable: DoNotSchedule
           nodeAffinityPolicy: Honor
           nodeTaintsPolicy: Honor
+          matchLabelKeys:
+            - pod-template-hash
           labelSelector:
             matchLabels:
               app: devops-java-app
