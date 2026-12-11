@@ -41,14 +41,12 @@ echo "===== UNINSTALL HELM RELEASE ====="
 
 # A failed Helm query is not evidence that the release is absent.
 releases=$(helm list --all -n "$MONITORING_NAMESPACE" --filter "^$MONITORING_RELEASE$" -o json)
-if python3 -c 'import json,sys; items=json.load(sys.stdin); sys.exit(0 if items else 1)' <<< "$releases"; then
+release_count=$(python3 -c 'import json,sys; items=json.load(sys.stdin); assert isinstance(items,list) and all(x["name"] == sys.argv[1] for x in items); print(len(items))' "$MONITORING_RELEASE" <<< "$releases")
+if [[ "$release_count" != 0 ]]; then
     helm uninstall "$MONITORING_RELEASE" \
         -n "$MONITORING_NAMESPACE" \
         --wait \
         --timeout 10m
-else
-    # Validate the JSON independently; malformed output must not be ignored.
-    python3 -c 'import json,sys; assert json.load(sys.stdin) == []' <<< "$releases"
 fi
 
 echo "===== REMAINING MONITORING RESOURCES ====="

@@ -111,7 +111,8 @@ foreach ($change in $plan.resource_changes) {
         $names = @($before.PSObject.Properties.Name) + @($after.PSObject.Properties.Name)
         foreach ($name in ($names | Sort-Object -Unique)) {
             if ($name -cin @('id','association_id','tags_all')) { continue }
-            if (($before.$name | ConvertTo-Json -Depth 100 -Compress) -cne ($after.$name | ConvertTo-Json -Depth 100 -Compress)) {
+            if (($before.$name | ConvertTo-Json -Depth 100 -Compress) -cne ($after.$name | ConvertTo-Json -Depth 100 -Compress) -or
+                ($change.change.after_unknown.$name | ConvertTo-Json -Depth 100 -Compress | Select-String -Pattern '\btrue\b')) {
                 throw "Cleanup retry configuration mismatch: $name"
             }
         }

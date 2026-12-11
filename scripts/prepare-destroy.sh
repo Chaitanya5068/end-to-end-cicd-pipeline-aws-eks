@@ -54,7 +54,8 @@ if [[ -n "$monitoring" ]]; then
 fi
 kubectl delete namespace devops --ignore-not-found=true --wait=true --timeout=600s
 for namespace in devops monitoring; do
-    [[ -z "$(kubectl get namespace "$namespace" --ignore-not-found -o name)" ]] || { echo "Namespace remains: $namespace"; exit 1; }
+    remaining_namespace=$(kubectl get namespace "$namespace" --ignore-not-found -o name)
+    [[ -z "$remaining_namespace" ]] || { echo "Namespace remains: $namespace"; exit 1; }
 done
 remaining=$(python3 scripts/aws-sdk.py vpc-load-balancers "$vpc")
 [[ "$remaining" == "[]" ]] || { echo "Load balancers or target groups remain"; exit 1; }
