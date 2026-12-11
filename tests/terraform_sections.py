@@ -13,6 +13,10 @@ SECTIONS = {
 
 
 def terraform_section(root: Path, original: str) -> str:
+    # Historical archive checkouts retain the original files.
+    historical = root / original
+    if historical.is_file():
+        return historical.read_text(encoding="utf-8")
     target = root / SECTIONS[original]
     text = target.read_text(encoding="utf-8")
     start = f"# BEGIN SOURCE: {original}\n"
