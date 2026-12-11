@@ -114,6 +114,7 @@ output "platform_summary" {
     Alertmanager      : ${local.platform_private_urls.alertmanager}
 
     Open private dashboards: python scripts/open-dashboard.py all
+    Windows login passwords: press 1 (Jenkins), 2 (SonarQube), or 3 (Grafana)
 
     AWS CONSOLES (AWS sign-in required)
     EKS               : ${local.platform_console_urls.eks}
@@ -121,7 +122,7 @@ output "platform_summary" {
     S3 reports        : ${local.platform_console_urls.s3}
     CloudWatch        : ${local.platform_console_urls.cloudwatch}
     CloudWatch logs   : ${local.platform_console_urls.logs}
-    Custom dashboard  : Not implemented yet
+    Custom dashboard  : https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}#dashboards:name=${aws_cloudwatch_dashboard.platform.dashboard_name}
     Cost Explorer     : ${local.platform_console_urls.cost}
     AWS Backup        : ${coalesce(local.platform_console_urls.backup, "Disabled")}
     SNS               : ${coalesce(local.platform_console_urls.sns, "Disabled")}

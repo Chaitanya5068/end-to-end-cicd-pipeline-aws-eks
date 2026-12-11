@@ -67,3 +67,8 @@ output "addon_versions" {
     kube_proxy = aws_eks_addon.kube_proxy.addon_version
   }
 }
+
+output "worker_asg_name" {
+  description = "Managed node group's backing Auto Scaling group for aggregate EC2 metrics"
+  value       = aws_eks_node_group.main.resources[0].autoscaling_groups[0].name
+}

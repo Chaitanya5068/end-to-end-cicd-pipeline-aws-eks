@@ -17,6 +17,7 @@ class PlatformAccessTest(unittest.TestCase):
             "nonsensitive(data.aws_ssm_parameter.application_url[0].value)": '"http://app.example.invalid"',
             "module.eks.cluster_name": '"fixture-eks"',
             "module.logging.bucket_name": '"fixture-logs"',
+            "aws_cloudwatch_dashboard.platform.dashboard_name": '"fixture-overview"',
         }.items():
             # Inside interpolation a quoted literal is valid HCL.
             self.assertIn(old, source)
@@ -60,7 +61,8 @@ variable "repository_branch" { default = "fixture-branch" }
             self.assertIn("fixture-logs", active["s3_reports_url"]["value"])
             summary = active["platform_summary"]["value"]
             self.assertIn("require authenticated tunnels", summary)
-            self.assertIn("Not implemented yet", summary)
+            self.assertIn("#dashboards:name=fixture-overview", summary)
+            self.assertIn("Windows login passwords:", summary)
             self.assertFalse(any(v.get("sensitive") for v in active.values()))
             disabled = outputs("-var=enable_disaster_recovery=false",
                                "-var=enable_notifications=false", "-var=enable_cost_optimization=false")

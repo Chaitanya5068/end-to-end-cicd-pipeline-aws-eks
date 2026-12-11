@@ -2,7 +2,7 @@
 
 After successful deployment, use `terraform output` for individual access URLs, `terraform output -raw platform_summary` for the formatted platform access directory, and `terraform output -json aws_console_urls` for the existing AWS console link map. Sign in to the correct AWS account and region.
 
-The application URL and its health, version and info API links are public through the application ALB. The EKS, ECR, S3, CloudWatch, billing, Backup and SNS links are authenticated AWS console entry points. Backup and SNS outputs are omitted when the corresponding features are disabled. Cost Explorer is account-wide. The CloudWatch console link is not a custom dashboard; the custom dashboard will be implemented separately.
+The application URL and its health, version and info API links are public through the application ALB. The EKS, ECR, S3, CloudWatch, billing, Backup and SNS links are authenticated AWS console entry points. Backup and SNS outputs are omitted when the corresponding features are disabled. Cost Explorer is account-wide. The CloudWatch console link opens the general service; `terraform output -raw cloudwatch_dashboard_url` opens the Terraform-managed overview dashboard after apply. See [CloudWatch dashboard](cloudwatch-dashboard.md).
 
 ## Private dashboard destinations
 
