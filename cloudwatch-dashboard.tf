@@ -46,7 +46,7 @@ locals {
         ["ALB-generated HTTP 5xx", "HTTPCode_ELB_5XX_Count", "Sum"],
         ["Application target HTTP 5xx", "HTTPCode_Target_5XX_Count", "Sum"],
         ["Application target response time (seconds, p95)", "TargetResponseTime", "p95"]
-      ] : {
+        ] : {
         title = metric[0]
         stat  = metric[2]
         metrics = [
