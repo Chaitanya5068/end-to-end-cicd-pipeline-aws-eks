@@ -38,3 +38,18 @@ Choose one command; keep its terminal open. Use Ctrl+C to terminate the tunnels.
 The operator needs permissions for STS identity, SSM StartSession/TerminateSession, SendCommand/GetCommandInvocation/CancelCommand on the appropriate managed instances and documents. Run Command grants powerful administrative access: do not grant it broadly to untrusted users. Use existing authorized operator credentials; this change does not modify IAM. The launcher checks HTTP availability; it does not bypass dashboard authentication. Obtain Grafana/Jenkins/SonarQube credentials privately from the authorized administrator; never commit or share them. Prometheus and Alertmanager rely on the private tunnel boundary. SSM cancellation is best effort; remote forwards also have explicit timeouts. If cleanup reports a warning, inspect active sessions and commands in the AWS console before teardown.
 
 The launcher is a local script, not a bootstrap asset. This update does not change resource definitions or user data. Apply the reviewed output-only summary change to display the new launcher hint. Live Windows plugin connectivity and dashboard logins must still be verified.
+
+## Interactive Windows credential menu
+
+Install the local dependency once in the project virtual environment:
+
+```powershell
+python -m pip install cryptography
+python scripts/open-dashboard.py all --minutes 60
+```
+
+On an interactive Windows terminal, the launcher lists URLs, usernames and masked password placeholders. Press 1 for Jenkins, 2 for SonarQube, 3 for Grafana (only if that dashboard is open), 4 to show URLs, or 0 to close the tunnels. No Enter is required. The username is admin for the three password-protected services. Paste the copied password into the browser within 30 seconds. The launcher attempts to clear it after 30 seconds or on exit, without erasing a newer clipboard item. Use Ctrl+C as before. Use --no-credentials for the original tunnel-only behavior; non-interactive or non-Windows use remains tunnel-only.
+
+Passwords are retrieved only on explicit selection, not at startup. The existing authorized operator SSM Run Command permission reads the generated password from its existing protected source and encrypts it using OpenSSL RSA-OAEP with a fresh 3072-bit public key and SHA-256. Only the public key and ciphertext enter SSM command metadata/output. CloudWatch command output is disabled and no S3 output is requested. The private key stays in local process memory; no secret files, command arguments, Terraform state or password printing are used. This requires OpenSSL on the existing Linux hosts and kubectl on the bootstrap host. It does not change IAM, user data or AWS resources. Do not enable debug logging or shell tracing when handling credentials.
+
+Windows clipboard history and cloud synchronization exclusion formats are set before the password. This is best effort, not protection against malicious or third-party clipboard readers, memory inspection, browser password saving, or abrupt process termination. If cleanup cannot be confirmed, overwrite the clipboard manually. Prefer a trusted local workstation. Existing remote administrators can already read the underlying secrets; this is not a replacement for least privilege. The encrypted SSM response can remain in command history, and no plaintext passwords should be sent there. No new persistent AWS secret store is introduced. Offline tests cover actual OpenSSL encryption/decryption and mocked clipboard operations; real Windows clipboard behavior and live credential authentication still require validation.

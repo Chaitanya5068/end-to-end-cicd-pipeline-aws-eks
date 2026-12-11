@@ -211,6 +211,7 @@ def main():
     parser.add_argument("--minutes", type=int, default=30, choices=range(5, 61),
                         metavar="5-60")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--no-credentials", action="store_true", help="Disable interactive password clipboard menu")
     args = parser.parse_args()
     tunnels = None
     status = 0
@@ -225,16 +226,22 @@ def main():
         for name in names:
             ensure_local_port(SERVICES[name][0])
         tunnels = Tunnels(ssm)
+        urls = {}
         for name in names:
             url = tunnels.open(name, plugin, region, cluster, targets, args.minutes * 60)
+            urls[name] = url
             if not args.no_browser:
                 webbrowser.open(url, new=2)
         print("Tunnels active. Keep this terminal open; Ctrl+C closes them.", flush=True)
         deadline = time.monotonic() + args.minutes * 60
-        while time.monotonic() < deadline:
-            if any(p.poll() is not None for p in tunnels.processes):
-                raise RuntimeError("A tunnel closed; rerun to reconnect")
-            time.sleep(1)
+        if os.name == "nt" and sys.stdin.isatty() and not args.no_credentials:
+            from dashboard_credentials import run_menu
+            run_menu(tunnels, ssm, region, cluster, targets, names, urls, deadline)
+        else:
+            while time.monotonic() < deadline:
+                if any(p.poll() is not None for p in tunnels.processes):
+                    raise RuntimeError("A tunnel closed; rerun to reconnect")
+                time.sleep(1)
     except KeyboardInterrupt:
         print("\nClosing dashboard tunnels.")
     except RuntimeError as exc:

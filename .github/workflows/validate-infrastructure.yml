@@ -54,7 +54,7 @@ jobs:
           ./tests/test_confirm_destroy.ps1
           ./tests/test_confirm_prepare_destroy.ps1
       - name: Install SDK test dependency
-        run: python3 -m pip install boto3
+        run: python3 -m pip install boto3 cryptography
       - name: Check retired AWS CLI dependencies
         run: |
           set -euo pipefail
