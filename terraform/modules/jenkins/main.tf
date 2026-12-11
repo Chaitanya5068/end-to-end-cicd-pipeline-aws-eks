@@ -39,6 +39,7 @@ locals {
         logs_bucket_name      = var.logs_bucket_name
         ec2_log_group         = var.ec2_log_group
         repository_branch     = var.repository_branch
+        notification_topic_arn= var.notification_topic_arn
       }))
     }),
     "\r\n",

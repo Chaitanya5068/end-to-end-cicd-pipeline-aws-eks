@@ -90,3 +90,9 @@ variable "use_pinned_ami" {
   type        = bool
   default     = false
 }
+
+variable "notification_topic_arn" {
+  description = "Optional deployment-scoped SNS notification topic"
+  type        = string
+  default     = ""
+}

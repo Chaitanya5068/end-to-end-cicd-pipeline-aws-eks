@@ -22,6 +22,7 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Checkout' }
                 deleteDir()
                 checkout scm
 
@@ -60,6 +61,7 @@ pipeline {
 
         stage('Environment Verification') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Environment Verification' }
                 sh '''
                     set -eu
 
@@ -90,6 +92,7 @@ pipeline {
 
         stage('Maven Build and Test') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Maven Build and Test' }
                 dir('application') {
                     sh 'mvn -B -ntp clean verify'
                 }
@@ -107,6 +110,7 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'SonarQube Analysis' }
                 dir('application') {
                     withSonarQubeEnv('SonarQube') {
                         sh '''
@@ -123,6 +127,7 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Quality Gate' }
                 timeout(time: 10, unit: 'MINUTES') {
                     script {
                         def qualityGate = waitForQualityGate(
@@ -140,6 +145,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Docker Build' }
                 sh '''
                     set -eu
 
@@ -158,6 +164,7 @@ pipeline {
 
         stage('Trivy Security Scan') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Trivy Security Scan' }
                 sh '''
                     trivy image \
                         --parallel 1 \
@@ -182,6 +189,7 @@ pipeline {
 
         stage('Push Image to Amazon ECR') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Push Image to Amazon ECR' }
                 sh '''#!/bin/bash
                     set -euo pipefail
 
@@ -199,6 +207,7 @@ pipeline {
 
         stage('Prepare EKS Deployment') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Prepare EKS Deployment' }
                 sh '''
                     set -eu
 
@@ -257,6 +266,7 @@ pipeline {
 
         stage('Deploy and Smoke Test') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Deploy and Smoke Test' }
                 script {
                     try {
                         sh '''
@@ -314,6 +324,7 @@ pipeline {
 
         stage('Deployment Summary') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Deployment Summary' }
                 sh '''
                     kubectl get deployments,services,ingress,hpa \
                         -n "$NAMESPACE"
@@ -324,6 +335,12 @@ pipeline {
                         -o wide
                 '''
 
+                script {
+                    env.APPLICATION_URL = sh(
+                        script: '''kubectl --request-timeout=10s get ingress devops-java-app-ingress -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true''',
+                        returnStdout: true
+                    ).trim()
+                }
                 echo "Deployed image: ${env.IMAGE_URI}"
                 echo "Application version: ${env.APP_VERSION}"
             }
@@ -360,6 +377,26 @@ pipeline {
             '''
 
             echo 'Pipeline cleanup completed.'
+        }
+
+        cleanup {
+            script {
+                // Notify after report archival and other post actions determine final status.
+                // Do not change the build result if email delivery fails.
+                if (fileExists('scripts/notify.py')) {
+                    withEnv(["PIPELINE_RESULT=${currentBuild.currentResult}"]) {
+                        int notificationStatus = sh(
+                            script: 'timeout 45 python3 scripts/notify.py',
+                            returnStatus: true
+                        )
+                        if (notificationStatus != 0) {
+                            echo 'WARNING: Pipeline email notification could not be published.'
+                        }
+                    }
+                } else {
+                    echo 'Notification helper unavailable (checkout may have failed).'
+                }
+            }
         }
     }
 }
