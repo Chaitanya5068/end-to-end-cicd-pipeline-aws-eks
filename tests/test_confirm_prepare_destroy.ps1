@@ -9,7 +9,7 @@ Copy-Item $source (Join-Path $temp 'scripts/confirm-prepare-destroy.ps1')
 # Run each scenario in a fresh PowerShell process. All Terraform calls and
 # interactive confirmations are intercepted in that process; no AWS calls.
 $wrapper = @'
-param([switch]$DeleteArchive)
+param([switch]$DeleteArchive, [switch]$RetryPreparation)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 Remove-Item Env:AWS_SESSION_TOKEN,Env:AWS_SECURITY_TOKEN,Env:AWS_ENDPOINT_URL,Env:AWS_ENDPOINT_URL_STS -ErrorAction SilentlyContinue
@@ -62,7 +62,7 @@ function global:Read-Host {
     return 'PREPARE-abcdef123456'
 }
 try {
-    & (Join-Path $PSScriptRoot 'scripts/confirm-prepare-destroy.ps1') -PlanPath (Join-Path $PSScriptRoot 'destroy.tfplan') -DeleteArchive:$DeleteArchive
+    & (Join-Path $PSScriptRoot 'scripts/confirm-prepare-destroy.ps1') -PlanPath (Join-Path $PSScriptRoot 'destroy.tfplan') -DeleteArchive:$DeleteArchive -RetryPreparation:$RetryPreparation
     if ($env:TF_VAR_aws_access_key -or $env:TF_VAR_aws_secret_key) { throw 'Runtime credential cleanup failed' }
     if ($env:AWS_ACCESS_KEY_ID -ne 'prior-access' -or $env:AWS_SECRET_ACCESS_KEY -ne 'prior-secret') { throw 'AWS credential restoration failed' }
     Write-Output "GUARD_ACCEPTED prompts=$global:DevOpsPrompts"
@@ -109,13 +109,14 @@ function New-Fixture {
 }
 
 function Invoke-Fixture {
-    param([string]$Name, [hashtable]$Fixture, [string]$ExpectedError, [switch]$NoArchive)
+    param([string]$Name, [hashtable]$Fixture, [string]$ExpectedError, [switch]$NoArchive, [switch]$RetryPreparation)
     $Fixture | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath (Join-Path $temp 'fixture.json')
     Set-Content -LiteralPath (Join-Path $temp 'destroy.tfplan') -Value 'mock plan'
     $appliedPath = Join-Path $temp 'applied'
     Remove-Item -LiteralPath $appliedPath -ErrorAction SilentlyContinue
     $arguments = @('-NoProfile', '-NonInteractive', '-File', (Join-Path $temp 'run-fixture.ps1'))
     if (-not $NoArchive) { $arguments += '-DeleteArchive' }
+    if ($RetryPreparation) { $arguments += '-RetryPreparation' }
     $output = & pwsh @arguments
     $code = $LASTEXITCODE
     $message = $output -join "`n"
@@ -165,6 +166,26 @@ try {
     $f.tamper = $true
     Invoke-Fixture 'modified saved plan' $f 'Saved plan changed after review'
     Invoke-Fixture 'approved preparation (mock only)' (New-Fixture)
+    $f = New-Fixture
+    $cleanup = $f.plan.planned_values.root_module.resources[1]
+    $cleanup.values = @{name='AWS-RunShellScript';association_name='fixture-cleanup';targets=@(@{key='InstanceIds';values=@('fixture-bootstrap')});parameters=@{commands='fixture';executionTimeout='3600'};region='us-east-1';tags=@{Name='fixture'};wait_for_success_timeout_seconds=3900}
+    $f.plan.prior_state.values.root_module.resources += $cleanup
+    $f.state = @{values=($f.plan.prior_state.values | ConvertTo-Json -Depth 30 | ConvertFrom-Json)}
+    $change = $f.plan.resource_changes[4]
+    $change.action_reason = 'replace_because_tainted'
+    $change.change = @{actions=@('delete','create');before=$cleanup.values;after=$cleanup.values;after_unknown=@{id=$true;association_id=$true}}
+    Invoke-Fixture 'tainted cleanup requires opt-in' $f 'Replacement or unsupported'
+    Invoke-Fixture 'identical tainted cleanup retry' $f -RetryPreparation
+    $change.action_reason = 'replace_by_request'
+    Invoke-Fixture 'requested replacement refused' $f 'Replacement or unsupported' -RetryPreparation
+    $change.action_reason = 'replace_because_tainted'
+    $change.change.after = ($cleanup.values | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable)
+    $change.change.after.parameters.commands = 'unexpected'
+    Invoke-Fixture 'modified cleanup retry refused' $f 'Cleanup retry configuration mismatch' -RetryPreparation
+    $f = New-Fixture
+    $f.plan.resource_changes[0].change.actions = @('delete','create')
+    $f.plan.resource_changes[0].action_reason = 'replace_because_tainted'
+    Invoke-Fixture 'EC2 retry replacement refused' $f 'Replacement or unsupported' -RetryPreparation
 } finally {
     Remove-Item -LiteralPath $temp -Recurse -Force
 }

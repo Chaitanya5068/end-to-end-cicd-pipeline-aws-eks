@@ -22,9 +22,10 @@ echo "===== MONITORING CLEANUP ====="
 
 kubectl config current-context
 
-if ! kubectl get namespace "$MONITORING_NAMESPACE" >/dev/null; then
-    echo "Monitoring namespace does not exist."
-    exit 1
+namespace=$(kubectl get namespace "$MONITORING_NAMESPACE" --ignore-not-found -o name)
+if [[ -z "$namespace" ]]; then
+    echo "Monitoring namespace already absent."
+    exit 0
 fi
 
 echo "===== DELETE CUSTOM MONITORING RESOURCES ====="
@@ -38,13 +39,16 @@ kubectl delete \
 
 echo "===== UNINSTALL HELM RELEASE ====="
 
-if helm status "$MONITORING_RELEASE" \
-    -n "$MONITORING_NAMESPACE" >/dev/null 2>&1
-then
+# A failed Helm query is not evidence that the release is absent.
+releases=$(helm list --all -n "$MONITORING_NAMESPACE" --filter "^$MONITORING_RELEASE$" -o json)
+if python3 -c 'import json,sys; items=json.load(sys.stdin); sys.exit(0 if items else 1)' <<< "$releases"; then
     helm uninstall "$MONITORING_RELEASE" \
         -n "$MONITORING_NAMESPACE" \
         --wait \
         --timeout 10m
+else
+    # Validate the JSON independently; malformed output must not be ignored.
+    python3 -c 'import json,sys; assert json.load(sys.stdin) == []' <<< "$releases"
 fi
 
 echo "===== REMAINING MONITORING RESOURCES ====="

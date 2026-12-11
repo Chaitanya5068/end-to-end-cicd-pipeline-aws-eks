@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PlanPath,
-    [switch]$DeleteArchive
+    [switch]$DeleteArchive,
+    [switch]$RetryPreparation
 )
 
 $ErrorActionPreference = 'Stop'
@@ -89,7 +90,33 @@ foreach ($change in $plan.resource_changes) {
     $address = [string]$change.address
     if (-not $seen.Add($address)) { throw 'Duplicate change address.' }
     $actions = @($change.change.actions)
-    if ($actions.Count -ne 1) { throw "Replacement or unsupported action refused: $address" }
+    if ($actions.Count -ne 1) {
+        # Only a tainted cleanup association may be recreated on explicit retry.
+        if (-not $RetryPreparation -or $address -cnotin $create -or
+            -not $expected.Contains($address) -or ($actions -join ',') -cne 'delete,create' -or
+            $change.action_reason -cne 'replace_because_tainted') {
+            throw "Replacement or unsupported action refused: $address"
+        }
+        $before = $change.change.before
+        $after = $change.change.after
+        if ($null -eq $before -or $null -eq $after) { throw 'Cleanup retry identity missing.' }
+        foreach ($name in @('name','association_name','targets','parameters','region','tags','wait_for_success_timeout_seconds')) {
+            if ($null -eq $before.$name -or $null -eq $after.$name -or
+                ($before.$name | ConvertTo-Json -Depth 100 -Compress) -cne ($after.$name | ConvertTo-Json -Depth 100 -Compress) -or
+                ($change.change.after_unknown.$name | ConvertTo-Json -Depth 100 -Compress | Select-String -Pattern '\btrue\b')) {
+                throw "Cleanup retry configuration mismatch: $name"
+            }
+        }
+        # Compare every remaining known input, ignoring only provider-generated IDs.
+        $names = @($before.PSObject.Properties.Name) + @($after.PSObject.Properties.Name)
+        foreach ($name in ($names | Sort-Object -Unique)) {
+            if ($name -cin @('id','association_id','tags_all')) { continue }
+            if (($before.$name | ConvertTo-Json -Depth 100 -Compress) -cne ($after.$name | ConvertTo-Json -Depth 100 -Compress)) {
+                throw "Cleanup retry configuration mismatch: $name"
+            }
+        }
+        continue
+    }
     switch -CaseSensitive ($actions[0]) {
         'no-op' {
             if (-not $expected.Contains($address)) { throw "Unexpected retained resource: $address" }
@@ -143,6 +170,9 @@ if (-not $remaining.SetEquals($plannedAddresses)) { throw 'Planned resources do 
 $plannedArchive = @($planned | Where-Object { $_.address -ceq 'module.logging.aws_s3_bucket.logs' })
 if ($plannedArchive.Count -ne 1 -or $plannedArchive[0].values.force_destroy -isnot [bool] -or
     $plannedArchive[0].values.force_destroy -ne $DeleteArchive.IsPresent) { throw 'Planned archive flag mismatch.' }
+if ($RetryPreparation) {
+    Write-Host 'Retry mode: inspect the failed SSM output first; only identical tainted cleanup associations can be replaced.'
+}
 Write-Host 'Preparation plan contains only allowed cleanup changes.'
 if ((Read-Host "Type PREPARE-$id to authorize disruptive cleanup") -cne "PREPARE-$id") {
     throw 'Preparation not approved.'
