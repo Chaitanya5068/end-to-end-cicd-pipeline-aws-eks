@@ -124,6 +124,8 @@ locals {
   )) : 0
   capacity_ceiling = var.enable_cluster_autoscaler ? max(local.node_min_size, min(4, local.affordable_workers)) : local.node_min_size
 
+  required_vcpus = local.jenkins_vcpus + (1 + local.node_max_size) * local.worker_vcpus
+
   # Recheck the pinned maximum, not just the initial size. Count surplus
   # instances independently if an existing group exceeds its stored ceiling.
   incremental_vcpus = (1 - min(1, local.existing_jenkins)) * local.jenkins_vcpus + (1 + local.node_max_size - min(1, local.existing_bootstrap) - min(local.node_max_size, local.existing_workers)) * local.worker_vcpus
