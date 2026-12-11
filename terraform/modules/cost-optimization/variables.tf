@@ -30,8 +30,3 @@ variable "email" {
   type      = string
   sensitive = true
 }
-
-variable "existing_anomaly_monitor_arn" {
-  type    = string
-  default = null
-}

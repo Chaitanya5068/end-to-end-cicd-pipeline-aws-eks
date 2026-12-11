@@ -15,7 +15,7 @@ class TopicPolicies(unittest.TestCase):
                 self.assertIn('"sns:Publish"', text)
 
     def test_topic_policy_statements_have_unique_ids(self):
-        for module, expected_count in (("cost-optimization", 3), ("disaster-recovery", 2)):
+        for module, expected_count in (("cost-optimization", 2), ("disaster-recovery", 2)):
             with self.subTest(module=module):
                 text = (ROOT / "terraform/modules" / module / "main.tf").read_text()
                 policy = text.split('resource "aws_sns_topic_policy"', 1)[1].split('\nresource "', 1)[0]

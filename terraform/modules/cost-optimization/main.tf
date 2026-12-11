@@ -46,13 +46,6 @@ resource "aws_sns_topic_policy" "cost" {
           StringEquals = { "aws:SourceAccount" = var.account_id }
           ArnLike      = { "aws:SourceArn" = "arn:aws:budgets::${var.account_id}:budget/${var.name_prefix}-*" }
         }
-      },
-      {
-        Sid       = "AnomalyAlerts"
-        Effect    = "Allow"
-        Principal = { Service = "costalerts.amazonaws.com" }
-        Action    = "sns:Publish"
-        Resource  = aws_sns_topic.cost.arn
       }
     ]
   })
@@ -75,36 +68,6 @@ resource "aws_budgets_budget" "spending" {
       threshold_type            = "PERCENTAGE"
       notification_type         = "ACTUAL"
       subscriber_sns_topic_arns = [aws_sns_topic.cost.arn]
-    }
-  }
-
-  depends_on = [aws_sns_topic_policy.cost, aws_sns_topic_subscription.email]
-}
-
-resource "aws_ce_anomaly_monitor" "services" {
-  count             = var.existing_anomaly_monitor_arn == null ? 1 : 0
-  name              = "${var.name_prefix}-services"
-  monitor_type      = "DIMENSIONAL"
-  monitor_dimension = "SERVICE"
-}
-
-resource "aws_ce_anomaly_subscription" "alerts" {
-  name      = "${var.name_prefix}-anomalies"
-  frequency = "IMMEDIATE"
-  monitor_arn_list = [
-    var.existing_anomaly_monitor_arn == null ? aws_ce_anomaly_monitor.services[0].arn : var.existing_anomaly_monitor_arn
-  ]
-
-  subscriber {
-    type    = "SNS"
-    address = aws_sns_topic.cost.arn
-  }
-
-  threshold_expression {
-    dimension {
-      key           = "ANOMALY_TOTAL_IMPACT_ABSOLUTE"
-      match_options = ["GREATER_THAN_OR_EQUAL"]
-      values        = [tostring(var.daily_budget_usd)]
     }
   }
 

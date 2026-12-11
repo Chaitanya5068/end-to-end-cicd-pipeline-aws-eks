@@ -26,25 +26,18 @@ variable "monthly_budget_usd" {
   }
 }
 
-variable "existing_cost_anomaly_monitor_arn" {
-  description = "Optional existing account service anomaly monitor ARN; reuse if already configured"
-  type        = string
-  default     = null
-}
-
 module "cost_optimization" {
   count  = var.enable_cost_optimization ? 1 : 0
   source = "./terraform/modules/cost-optimization"
 
-  name_prefix                  = local.name_prefix
-  aws_region                   = var.aws_region
-  account_id                   = data.aws_caller_identity.current.account_id
-  vpc_id                       = module.vpc.vpc_id
-  logs_bucket_name             = module.logging.bucket_name
-  daily_budget_usd             = var.daily_budget_usd
-  monthly_budget_usd           = var.monthly_budget_usd
-  email                        = var.notification_email
-  existing_anomaly_monitor_arn = var.existing_cost_anomaly_monitor_arn
+  name_prefix        = local.name_prefix
+  aws_region         = var.aws_region
+  account_id         = data.aws_caller_identity.current.account_id
+  vpc_id             = module.vpc.vpc_id
+  logs_bucket_name   = module.logging.bucket_name
+  daily_budget_usd   = var.daily_budget_usd
+  monthly_budget_usd = var.monthly_budget_usd
+  email              = var.notification_email
 
   depends_on = [terraform_data.foundation_guard, terraform_data.preflight]
 }
