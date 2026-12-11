@@ -138,12 +138,14 @@ resource "aws_sns_topic_policy" "backup" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid       = "AccountOwner"
         Effect    = "Allow"
         Principal = { AWS = "arn:aws:iam::${var.account_id}:root" }
         Action    = ["sns:GetTopicAttributes", "sns:SetTopicAttributes", "sns:AddPermission", "sns:RemovePermission", "sns:DeleteTopic", "sns:Subscribe", "sns:ListSubscriptionsByTopic", "sns:Publish"]
         Resource  = aws_sns_topic.backup[0].arn
       },
       {
+        Sid       = "BackupAlerts"
         Effect    = "Allow"
         Principal = { Service = "backup.amazonaws.com" }
         Action    = "sns:Publish"
