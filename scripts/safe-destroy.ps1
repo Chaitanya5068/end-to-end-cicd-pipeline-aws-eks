@@ -75,30 +75,7 @@ try {
         foreach ($unit in @('DAILY','MONTHLY')) {
             $budget = @($cost | Where-Object { $_.type -ceq 'aws_budgets_budget' -and $_.values.time_unit -ceq $unit })
             if ($budget.Count -ne 1 -or $budget[0].values.limit_unit -cne 'USD' -or
-                [string]$budget[0].values.limit_amount -notmatch '^[0-9]+(\.[0-9]+)?    Write-Host 'Export required logs and release archives before proceeding. External backups must remain protected.'
-    if ((Read-Host 'Type DELETE-ARCHIVE to authorize deletion of the workload log bucket') -cne 'DELETE-ARCHIVE') {
-        throw 'Archive deletion not approved. Use the manual retention procedure instead.'
-    }
-    $env:TF_VAR_delete_log_archive = 'true'
-    $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('devops-destroy-' + [guid]::NewGuid().ToString('N'))
-    [void](New-Item -ItemType Directory -Path $temp)
-    $prepare = Join-Path $temp 'prepare.tfplan'
-    $destroy = Join-Path $temp 'destroy.tfplan'
-    & $TerraformExe plan -input=false "-out=$prepare"
-    if ($LASTEXITCODE -ne 0) { throw 'Preparation planning failed.' }
-    & (Join-Path $root 'scripts/confirm-prepare-destroy.ps1') -PlanPath $prepare -DeleteArchive -UseRuntimeCredentials
-    & $TerraformExe plan -destroy -input=false "-out=$destroy"
-    if ($LASTEXITCODE -ne 0) { throw 'Destruction planning failed.' }
-    & (Join-Path $root 'scripts/confirm-destroy.ps1') -PlanPath $destroy -DeleteArchive -UseRuntimeCredentials
-    $remaining = @(& $TerraformExe state list)
-    if ($LASTEXITCODE -ne 0 -or $remaining.Count -ne 0) { throw 'State verification failed or managed resources remain.' }
-    Write-Host '[PASS] No managed resources remain in Terraform state'
-    Write-Host '[REQUIRED] Verify residual AWS resources, retained backups and charges in the console.'
-} finally {
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
-    if ($temp -and (Test-Path -LiteralPath $temp)) { Remove-Item -LiteralPath $temp -Recurse -Force }
-}
- -or
+                [string]$budget[0].values.limit_amount -notmatch '^[0-9]+(\.[0-9]+)?$' -or
                 [decimal]$budget[0].values.limit_amount -le 0) { throw "Original $unit budget missing or invalid." }
             [Environment]::SetEnvironmentVariable(('TF_VAR_' + $unit.ToLowerInvariant() + '_budget_usd'), [string]$budget[0].values.limit_amount, 'Process')
         }
@@ -110,30 +87,7 @@ try {
         $address = 'module.' + $group + '[0].aws_sns_topic_subscription.email'
         $subscription = @($resources | Where-Object { $_.address -ceq $address })
         if ($subscription.Count -ne 1 -or $subscription[0].values.protocol -cne 'email' -or
-            [string]$subscription[0].values.endpoint -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+    Write-Host 'Export required logs and release archives before proceeding. External backups must remain protected.'
-    if ((Read-Host 'Type DELETE-ARCHIVE to authorize deletion of the workload log bucket') -cne 'DELETE-ARCHIVE') {
-        throw 'Archive deletion not approved. Use the manual retention procedure instead.'
-    }
-    $env:TF_VAR_delete_log_archive = 'true'
-    $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('devops-destroy-' + [guid]::NewGuid().ToString('N'))
-    [void](New-Item -ItemType Directory -Path $temp)
-    $prepare = Join-Path $temp 'prepare.tfplan'
-    $destroy = Join-Path $temp 'destroy.tfplan'
-    & $TerraformExe plan -input=false "-out=$prepare"
-    if ($LASTEXITCODE -ne 0) { throw 'Preparation planning failed.' }
-    & (Join-Path $root 'scripts/confirm-prepare-destroy.ps1') -PlanPath $prepare -DeleteArchive -UseRuntimeCredentials
-    & $TerraformExe plan -destroy -input=false "-out=$destroy"
-    if ($LASTEXITCODE -ne 0) { throw 'Destruction planning failed.' }
-    & (Join-Path $root 'scripts/confirm-destroy.ps1') -PlanPath $destroy -DeleteArchive -UseRuntimeCredentials
-    $remaining = @(& $TerraformExe state list)
-    if ($LASTEXITCODE -ne 0 -or $remaining.Count -ne 0) { throw 'State verification failed or managed resources remain.' }
-    Write-Host '[PASS] No managed resources remain in Terraform state'
-    Write-Host '[REQUIRED] Verify residual AWS resources, retained backups and charges in the console.'
-} finally {
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
-    if ($temp -and (Test-Path -LiteralPath $temp)) { Remove-Item -LiteralPath $temp -Recurse -Force }
-}
-) {
+            [string]$subscription[0].values.endpoint -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') {
             throw 'Original notification email missing or invalid; use the manual recovery procedure.'
         }
         $emails += [string]$subscription[0].values.endpoint
