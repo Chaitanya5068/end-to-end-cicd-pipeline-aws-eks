@@ -65,7 +65,7 @@ variable "jenkins_candidates" {
 variable "worker_candidates" {
   description = "Ordered Standard On-Demand x86 worker candidates"
   type        = list(string)
-  default     = ["c7i-flex.large", "t3.medium"]
+  default     = ["c7i-flex.large", "t3.medium", "t3a.medium"]
 }
 
 variable "eks_cluster_version" {

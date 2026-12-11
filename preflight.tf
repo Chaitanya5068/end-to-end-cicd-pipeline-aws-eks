@@ -59,10 +59,8 @@ locals {
   jenkins_type = try(local.jenkins_compatible[0], null)
   worker_type  = try(local.worker_compatible[0], null)
 
-  required_vcpus = try(
-    data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
-    (1 + local.node_max_size) * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0
-  )
+  jenkins_vcpus = try(data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus, 0)
+  worker_vcpus  = try(data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0)
 }
 
 data "aws_servicequotas_service_quota" "ec2" {
@@ -115,12 +113,21 @@ locals {
     lookup(instance.tags, "eks:cluster-name", "") == "${local.name_prefix}-eks" &&
     lookup(instance.tags, "eks:nodegroup-name", "") == "${local.name_prefix}-workers"
   ])
-  incremental_vcpus = try(
-    (1 - min(1, local.existing_jenkins)) * data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
-    (1 + local.node_max_size - min(1, local.existing_bootstrap) - min(local.node_max_size, local.existing_workers)) * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus,
-    local.required_vcpus
-  )
-  projected_vcpus = local.active_vcpus + local.incremental_vcpus + var.additional_update_vcpus
+  # Remove only capacity already belonging to this deployment from the
+  # regional usage count, then reserve platform instances and update headroom.
+  # Surplus workers beyond the supported ceiling remain counted as other usage.
+  credited_vcpus = min(1, local.existing_jenkins) * local.jenkins_vcpus + (min(1, local.existing_bootstrap) + min(4, local.existing_workers)) * local.worker_vcpus
+  other_vcpus    = max(0, local.active_vcpus - local.credited_vcpus)
+
+  affordable_workers = local.worker_vcpus > 0 ? max(0, floor(
+    (data.aws_servicequotas_service_quota.ec2.value - local.other_vcpus - local.jenkins_vcpus - local.worker_vcpus - var.additional_update_vcpus) / local.worker_vcpus
+  )) : 0
+  capacity_ceiling = var.enable_cluster_autoscaler ? max(local.node_min_size, min(4, local.affordable_workers)) : local.node_min_size
+
+  # Recheck the pinned maximum, not just the initial size. Count surplus
+  # instances independently if an existing group exceeds its stored ceiling.
+  incremental_vcpus = (1 - min(1, local.existing_jenkins)) * local.jenkins_vcpus + (1 + local.node_max_size - min(1, local.existing_bootstrap) - min(local.node_max_size, local.existing_workers)) * local.worker_vcpus
+  projected_vcpus   = local.active_vcpus + local.incremental_vcpus + var.additional_update_vcpus
 }
 
 resource "terraform_data" "preflight" {
@@ -138,8 +145,8 @@ resource "terraform_data" "preflight" {
       error_message = "No compatible eligible x86_64 instances found in both selected zones."
     }
     precondition {
-      condition     = var.prepare_destroy || (local.required_vcpus > 0 && data.aws_servicequotas_service_quota.ec2.value >= local.projected_vcpus)
-      error_message = "Insufficient conservative regional vCPU headroom for maximum worker capacity and requested update reserve. Review existing instances, replacement plans and quota; do not bypass the check."
+      condition     = var.prepare_destroy || (local.jenkins_vcpus > 0 && local.worker_vcpus > 0 && data.aws_servicequotas_service_quota.ec2.value >= local.projected_vcpus)
+      error_message = "Insufficient conservative regional vCPU headroom for the deployment's pinned maximum worker capacity and requested update reserve. Review existing instances, replacement plans and quota; do not bypass the check."
     }
     precondition {
       condition     = var.prepare_destroy || !var.enable_cluster_autoscaler || var.eks_cluster_version == "1.36"
