@@ -69,7 +69,6 @@ def main():
     sub = parser.add_subparsers(dest="operation", required=True)
     identity = sub.add_parser("identity")
     identity.add_argument("field", choices=("Account", "Arn"))
-    sub.add_parser("service-anomaly-monitor")
     upload = sub.add_parser("upload")
     upload.add_argument("source", type=Path)
     upload.add_argument("bucket")
@@ -100,20 +99,6 @@ def main():
     session = boto3.Session(region_name=args.region)
     if args.operation == "identity":
         print(session.client("sts").get_caller_identity()[args.field])
-    elif args.operation == "service-anomaly-monitor":
-        monitors = []
-        client = session.client("ce", region_name="us-east-1")
-        token = None
-        while True:
-            page = client.get_anomaly_monitors(**({"NextPageToken": token} if token else {}))
-            monitors.extend(m["MonitorArn"] for m in page["AnomalyMonitors"]
-                            if m.get("MonitorType") == "DIMENSIONAL" and m.get("MonitorDimension") == "SERVICE")
-            token = page.get("NextPageToken")
-            if not token:
-                break
-        if len(monitors) != 1:
-            raise ValueError("Expected exactly one existing AWS Services anomaly monitor")
-        print(monitors[0])
     elif args.operation == "eks-token":
         print(json.dumps(eks_token(session, args.region, args.cluster)))
     elif args.operation == "eks-config":
