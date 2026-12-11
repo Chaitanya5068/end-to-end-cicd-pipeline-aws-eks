@@ -82,6 +82,17 @@ jobs:
           chart="/tmp/kube-prometheus-stack-$MONITORING_CHART_VERSION.tgz"
           helm lint "$chart" --kube-version 1.36.0 -f monitoring/helm/kube-prometheus-stack-values.yaml
           helm template monitoring "$chart" --namespace monitoring --kube-version 1.36.0 -f monitoring/helm/kube-prometheus-stack-values.yaml > /tmp/monitoring-rendered.yaml
+      - name: Validate Cluster Autoscaler chart
+        run: |
+          set -euo pipefail
+          helm repo add autoscaler https://kubernetes.github.io/autoscaler
+          helm pull autoscaler/cluster-autoscaler --version 9.61.0 --destination /tmp
+          chart=/tmp/cluster-autoscaler-9.61.0.tgz
+          args=(-f kubernetes/autoscaler/values.yaml --set-string autoDiscovery.clusterName=devops-abcdef123456-eks --set-string awsRegion=us-east-1)
+          helm lint "$chart" --kube-version 1.36.0 "${args[@]}"
+          helm template devops-cluster-autoscaler "$chart" --namespace kube-system --kube-version 1.36.0 "${args[@]}" > /tmp/autoscaler.yaml
+          grep -F 'registry.k8s.io/autoscaling/cluster-autoscaler:v1.36.2' /tmp/autoscaler.yaml
+          grep -F -- '--node-group-auto-discovery=asg:tag=k8s.io/cluster-autoscaler/enabled,k8s.io/cluster-autoscaler/devops-abcdef123456-eks' /tmp/autoscaler.yaml
       - name: Check tracked credentials and account IDs
         run: |
           set -euo pipefail

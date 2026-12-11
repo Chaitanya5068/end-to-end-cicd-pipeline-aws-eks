@@ -49,6 +49,8 @@ case "$*" in
   "get ingress -A -o json")
     if [[ "$SCENARIO" == unexpected ]]; then echo '{"items":[{"metadata":{"namespace":"other","name":"other"}}]}'; else echo '{"items":[]}'; fi ;;
   "get svc -A -o json") echo '{"items":[]}' ;;
+  "-n kube-system get deployment devops-cluster-autoscaler --ignore-not-found -o name")
+    if [[ "$SCENARIO" == autoscaler ]]; then echo deployment.apps/devops-cluster-autoscaler; fi ;;
   "get namespace devops --ignore-not-found -o name")
     if [[ "$SCENARIO" == final_api_failure && -f "$CALLS.deleted" ]]; then exit 1; fi
     if [[ "$SCENARIO" != already_clean && ! -f "$CALLS.deleted" ]]; then echo namespace/devops; fi ;;
@@ -113,6 +115,12 @@ exit 0""")
         result = self.run_script("final_api_failure")
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("Cluster cleanup verified", result.stdout)
+
+    def test_autoscaler_stopped_before_ingress(self):
+        result = self.run_script("autoscaler")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(self.calls().index("scale deployment/devops-cluster-autoscaler"),
+                        self.calls().index("delete ingress"))
 
     def test_remaining_load_balancer_blocks_namespace_deletion(self):
         self.assertNotEqual(self.run_script("lb_remaining").returncode, 0)

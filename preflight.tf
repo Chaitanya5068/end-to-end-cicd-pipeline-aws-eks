@@ -61,7 +61,7 @@ locals {
 
   required_vcpus = try(
     data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
-    3 * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0
+    (1 + local.node_max_size) * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus, 0
   )
 }
 
@@ -117,7 +117,7 @@ locals {
   ])
   incremental_vcpus = try(
     (1 - min(1, local.existing_jenkins)) * data.aws_ec2_instance_type.candidate[local.jenkins_type].default_vcpus +
-    (3 - min(1, local.existing_bootstrap) - min(2, local.existing_workers)) * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus,
+    (1 + local.node_max_size - min(1, local.existing_bootstrap) - min(local.node_max_size, local.existing_workers)) * data.aws_ec2_instance_type.candidate[local.worker_type].default_vcpus,
     local.required_vcpus
   )
   projected_vcpus = local.active_vcpus + local.incremental_vcpus + var.additional_update_vcpus
@@ -139,7 +139,11 @@ resource "terraform_data" "preflight" {
     }
     precondition {
       condition     = var.prepare_destroy || (local.required_vcpus > 0 && data.aws_servicequotas_service_quota.ec2.value >= local.projected_vcpus)
-      error_message = "Insufficient conservative regional vCPU headroom for missing capacity and requested update reserve. Review existing instances, replacement plans and quota; do not bypass the check."
+      error_message = "Insufficient conservative regional vCPU headroom for maximum worker capacity and requested update reserve. Review existing instances, replacement plans and quota; do not bypass the check."
+    }
+    precondition {
+      condition     = var.prepare_destroy || !var.enable_cluster_autoscaler || var.eks_cluster_version == "1.36"
+      error_message = "The reviewed Cluster Autoscaler image supports EKS 1.36 only."
     }
     precondition {
       condition     = data.aws_ebs_encryption_by_default.current.enabled

@@ -75,5 +75,9 @@ step=monitoring-installation
 timeout --kill-after=30s 2400 bash scripts/install-monitoring.sh
 step=monitoring-verification
 timeout --kill-after=30s 1200 bash scripts/verify-monitoring.sh --infrastructure-only
+%{ if autoscaler_role != "" ~}
+step=cluster-autoscaler
+timeout --kill-after=30s 1200 bash scripts/install-autoscaler.sh '${autoscaler_role}'
+%{ endif ~}
 touch /var/log/monitoring-bootstrap-success
 trap - EXIT

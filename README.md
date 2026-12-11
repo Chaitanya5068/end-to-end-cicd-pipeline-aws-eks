@@ -15,6 +15,7 @@ Terraform provisions a two-AZ VPC, Jenkins EC2 instance, private EKS bootstrap i
 - [Safe destruction](docs/safe-destruction.md)
 - [Optional Jenkins email notifications](docs/notifications.md)
 - [Optional cost optimization](docs/cost-optimization.md)
+- [Cluster Autoscaler](docs/autoscaling.md)
 
 ## Technology stack
 

@@ -142,9 +142,9 @@ module "eks" {
   node_group_name     = "${local.name_prefix}-workers"
   node_instance_types = [coalesce(local.worker_type, "c7i-flex.large")]
 
-  node_min_size     = 2
-  node_desired_size = 2
-  node_max_size     = 2
+  node_min_size     = local.node_min_size
+  node_desired_size = local.node_desired_size
+  node_max_size     = local.node_max_size
 
   node_disk_size        = 30
   log_retention_days    = 7

@@ -154,14 +154,15 @@ output "bootstrap_instance_id" {
 }
 
 locals {
-  bootstrap_files = toset(concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/namespace.yaml", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-monitoring.sh", "scripts/uninstall-monitoring.sh", "scripts/prepare-destroy.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh", "scripts/aws-sdk.py"]))
+  bootstrap_files = toset(concat(tolist(fileset(path.module, "kubernetes/addons/*.yaml")), tolist(fileset(path.module, "monitoring/helm/*")), tolist(fileset(path.module, "monitoring/manifests/*.yaml")), tolist(fileset(path.module, "monitoring/alerts/*.yaml")), ["kubernetes/autoscaler/values.yaml", "scripts/install-autoscaler.sh", "scripts/test-node-scaling.sh", "kubernetes/namespace.yaml", "scripts/kubectl.sh", "scripts/helm.sh", "scripts/install-eks-addons.sh", "scripts/install-monitoring.sh", "scripts/uninstall-monitoring.sh", "scripts/prepare-destroy.sh", "scripts/verify-monitoring.sh", "scripts/verify-eks-context.sh", "scripts/aws-sdk.py"]))
   bootstrap_user_data = base64gzip(templatefile("${path.module}/terraform/bootstrap-eks.sh.tftpl", {
-    region   = var.aws_region
-    cluster  = module.eks.cluster_name
-    vpc      = module.vpc.vpc_id
-    alb_role = module.eks_addons.alb_controller_role_arn
-    bucket   = module.logging.bucket_name
-    assets   = { for p, object in aws_s3_object.bootstrap_asset : p => { key = object.key, sha256 = filesha256("${path.module}/${p}") } }
+    region          = var.aws_region
+    cluster         = module.eks.cluster_name
+    vpc             = module.vpc.vpc_id
+    alb_role        = module.eks_addons.alb_controller_role_arn
+    bucket          = module.logging.bucket_name
+    autoscaler_role = var.enable_cluster_autoscaler ? module.cluster_autoscaler[0].role_arn : ""
+    assets          = { for p, object in aws_s3_object.bootstrap_asset : p => { key = object.key, sha256 = filesha256("${path.module}/${p}") } }
   }))
   bootstrap_user_data_size = length(local.bootstrap_user_data) * 3 / 4 - length(regexall("=", local.bootstrap_user_data))
 }

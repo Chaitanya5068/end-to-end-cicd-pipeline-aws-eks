@@ -33,6 +33,14 @@ pvc=$(kubectl get pvc -A -o name)
 # Refuse unexpected ingress or externally exposed services instead of deleting them.
 kubectl get ingress -A -o json | python3 -c 'import json,sys; items=json.load(sys.stdin)["items"]; assert all(x["metadata"]["namespace"]=="devops" and x["metadata"]["name"]=="devops-java-app-ingress" for x in items), "Unexpected ingress"'
 kubectl get svc -A -o json | python3 -c 'import json,sys; assert not any(x["spec"]["type"]=="LoadBalancer" for x in json.load(sys.stdin)["items"]), "Unexpected LoadBalancer service"'
+probe=$(kubectl get namespace devops-autoscaler-test --ignore-not-found -o name)
+[[ -z "$probe" ]] || { echo "Remove the authorized scaling test workload before cleanup"; exit 1; }
+# Stop the deployment-specific autoscaler before removing workloads.
+autoscaler=$(kubectl -n kube-system get deployment devops-cluster-autoscaler --ignore-not-found -o name)
+if [[ -n "$autoscaler" ]]; then
+    kubectl -n kube-system scale deployment/devops-cluster-autoscaler --replicas=0
+    kubectl -n kube-system rollout status deployment/devops-cluster-autoscaler --timeout=300s
+fi
 # Keep the controller and its IAM permissions alive until all cloud resources disappear.
 application=$(kubectl get namespace devops --ignore-not-found -o name)
 if [[ -n "$application" ]]; then
