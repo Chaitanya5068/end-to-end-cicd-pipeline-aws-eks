@@ -5,14 +5,18 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 jenkins = (root / "terraform/modules/jenkins/main.tf").read_text()
-eks = (root / "eks-bootstrap.tf").read_text()
+platform = (root / "platform.tf").read_text(encoding="utf-8")
+start, end = "# BEGIN SOURCE: eks-bootstrap.tf\n", "# END SOURCE: eks-bootstrap.tf\n"
+if platform.count(start) != 1 or platform.count(end) != 1:
+    raise SystemExit("Missing or duplicate EKS bootstrap section")
+eks = platform.split(start, 1)[1].split(end, 1)[0]
 scripts = re.findall(r'"([^"]+\.(?:sh|py))"', jenkins.split("installation_scripts")[0])
 files = {}
 for name in scripts:
     files[name] = (root / "scripts" / name).read_bytes()
 import base64
 encode = lambda data: base64.b64encode(data).decode()
-config = dict(enable_disaster_recovery=True, aws_region="us-east-1", eks_cluster_name="devops-abcdef123456-eks", ecr_repository_name="devops-abcdef123456-java-app", application_namespace="devops", logs_bucket_name="devops-abcdef123456-000000000000-logs", ec2_log_group="/devops-abcdef123456/ec2", repository_branch="feature/fully-automated-devops-platform", notification_topic_arn="arn:aws:sns:us-east-1:"+"0"*12+":devops-abcdef123456-pipeline")
+config = dict(enable_disaster_recovery=True, aws_region="us-east-1", eks_cluster_name="devops-abcdef123456-eks", ecr_repository_name="devops-abcdef123456-java-app", application_namespace="devops", logs_bucket_name="devops-abcdef123456-000000000000-logs", ec2_log_group="/devops-abcdef123456/ec2", repository_branch="main", notification_topic_arn="arn:aws:sns:us-east-1:"+"0"*12+":devops-abcdef123456-pipeline")
 jvars = dict(scripts={k: encode(v.replace(b"\r\n", b"\n")) for k,v in files.items()}, deployment_config=encode(json.dumps(config, separators=(",", ":")).encode()))
 paths = set()
 for pattern in re.findall(r'fileset\(path.module, "([^"]+)"\)', eks):

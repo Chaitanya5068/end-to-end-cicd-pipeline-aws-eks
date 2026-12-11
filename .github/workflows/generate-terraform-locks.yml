@@ -18,7 +18,7 @@ jobs:
       - name: Generate signed provider checksums
         run: |
           set -euo pipefail
-          for directory in . terraform/bootstrap terraform/environments/dev; do
+          for directory in .; do
             terraform -chdir="$directory" init -backend=false -input=false
             terraform -chdir="$directory" providers lock -platform=linux_amd64 -platform=windows_amd64
             echo "LOCK_BEGIN:$directory"

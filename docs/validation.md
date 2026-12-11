@@ -6,7 +6,7 @@ The reviewed dependency-locking baseline [5eb77c4](https://github.com/Chaitanya5
 
 | Check | Verified scope |
 |---|---|
-| Terraform | Formatting, read-only provider initialization and validate for all three roots |
+| Terraform | Historical baseline: formatting, read-only provider initialization and validate for all three roots; current release CI validates the active root |
 | Removed components | Tracked-reference scan |
 | Bash and PowerShell | Syntax validation |
 | Destruction guard | 15 final-destruction and 12 preparation scenarios implemented with mocked Terraform and AWS calls |
@@ -40,6 +40,10 @@ The 11 December 2026 teardown log records successful preparation approval, opera
 The feature-branch push workflow for commit `328a16c` completed successfully. That result does not establish live runtime behavior of the environment-restoration correction.
 
 No checkbox should be marked as passed on the basis of offline CI alone.
+
+## Release tree regression coverage
+
+Standalone tests are archived at commit `d5cfb80` and staged temporarily by CI against the current source tree. Maven application tests remain tracked. Legacy Terraform roots are archived, not destroyed or migrated. New regression tests require an updated reviewed archive pin.
 
 ## Release decision
 

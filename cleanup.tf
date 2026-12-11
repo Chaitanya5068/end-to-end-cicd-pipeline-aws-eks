@@ -1,3 +1,4 @@
+# BEGIN SOURCE: destroy-preparation.tf
 # Explicit two-stage destruction: prepare through SSM, then review a destroy plan.
 # These associations never run on ordinary deployment.
 resource "aws_iam_role_policy" "bootstrap_cleanup_read" {
@@ -62,3 +63,4 @@ output "destroy_prepared" {
   description = "Preparation association ID after successful execution; not a continuous live health check"
   value       = var.prepare_destroy ? aws_ssm_association.prepare_destroy[0].association_id : null
 }
+# END SOURCE: destroy-preparation.tf

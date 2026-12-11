@@ -78,15 +78,28 @@ The public demonstration uses HTTP. Administrative services and Actuator endpoin
 |---|---|
 | Root Terraform files | Current automated stack |
 | terraform/modules/ | Reusable infrastructure modules |
-| terraform/bootstrap/ | Separate protected legacy state-bucket stack |
-| terraform/environments/dev/ | Legacy recovery stack, not the current deployment path |
 | application/ | Java service and tests |
 | kubernetes/ | Workload and add-on manifests |
 | monitoring/ | Helm values, dashboard and alert manifests |
 | scripts/ | Installation, delivery, verification and cleanup |
-| tests/ | Offline automation and safety tests |
+| Development archive | Standalone regression tests and legacy Terraform roots; CI retrieves pinned tests |
 | .github/workflows/ | CI validation |
 | docs/ | Operational documentation |
+
+### Root Terraform configuration
+
+The active root is consolidated into eight files. All declarations remain in the same root module; module paths and resource addresses are unchanged.
+
+| File | Responsibility |
+|---|---|
+| `main.tf` | Core modules, AMI selection and preflight |
+| `platform.tf` | EKS bootstrap, readiness and platform access |
+| `monitoring.tf` | Logging, delivery and CloudWatch dashboard |
+| `automation.tf` | Autoscaling, cost controls, notifications and backup |
+| `cleanup.tf` | Guarded destruction preparation |
+| `providers.tf` | Provider configuration and version constraints |
+| `variables.tf` | Runtime input declarations |
+| `outputs.tf` | Platform outputs |
 
 ## Operating the platform
 
@@ -98,7 +111,7 @@ After an authorized successful deployment, Terraform outputs provide the applica
 
 ## Quick start (authorized integration test only)
 
-Use a clean checkout of the reviewed feature branch, the original state if one exists, and an authorized AWS account. Review the [deployment runbook](docs/deployment.md) and [security and cost review](docs/pre-deployment-security-review.md) first.
+Use a clean checkout of the reviewed deployment branch, the original state if one exists, and an authorized AWS account. Review the [deployment runbook](docs/deployment.md) and [security and cost review](docs/pre-deployment-security-review.md) first.
 
 ```powershell
 terraform init -lockfile=readonly
@@ -145,6 +158,10 @@ This project uses billable EKS, EC2, EBS, NAT Gateway, ALB, public IPv4, logging
 - [Cost optimization](docs/cost-optimization.md)
 - [Cluster Autoscaler](docs/autoscaling.md)
 - [Disaster recovery](docs/disaster-recovery.md)
+
+## Development archive
+
+The [archive/development branch](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/tree/archive/development) preserves the standalone regression suite and retired Terraform roots. The release tree retains the application tests used by Maven and runtime health checks. CI retrieves the archived regression suite at a pinned commit and runs it against the current checkout; it does not apply AWS infrastructure. Do not delete or migrate legacy state as part of repository cleanup.
 
 ## Validation status
 
