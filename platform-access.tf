@@ -106,12 +106,14 @@ output "platform_summary" {
     Version API       : ${local.platform_application_url}/api/version
     Application info  : ${local.platform_application_url}/api/info
 
-    PRIVATE DASHBOARDS (require authenticated tunnels; not yet automated)
+    PRIVATE DASHBOARDS (require authenticated tunnels)
     Jenkins           : ${local.platform_private_urls.jenkins}
     SonarQube         : ${local.platform_private_urls.sonarqube}
     Grafana dashboard : ${local.platform_private_urls.grafana}
     Prometheus        : ${local.platform_private_urls.prometheus}
     Alertmanager      : ${local.platform_private_urls.alertmanager}
+
+    Open private dashboards: python scripts/open-dashboard.py all
 
     AWS CONSOLES (AWS sign-in required)
     EKS               : ${local.platform_console_urls.eks}
