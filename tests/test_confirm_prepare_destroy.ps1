@@ -189,3 +189,7 @@ try {
 } finally {
     Remove-Item -LiteralPath $temp -Recurse -Force
 }
+
+# Expected rejection fixtures return nonzero from their child process.
+# Reaching here means every assertion passed; do not propagate that exit code.
+exit 0
