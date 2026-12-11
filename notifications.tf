@@ -1,19 +1,18 @@
 variable "enable_notifications" {
-  description = "Enable optional Jenkins SNS email notifications"
+  description = "Enable Jenkins SNS email notifications (true/false)"
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "notification_email" {
-  description = "Recipient email when notifications are enabled; supply locally, never commit"
+  description = "Recipient email when enabled; enter none when disabled"
   type        = string
-  default     = null
+  nullable    = false
   sensitive   = true
 
   validation {
-    condition     = var.notification_email == null ? true : can(regex("^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$", var.notification_email))
-    error_message = "Supply a valid email address or null."
+    condition     = var.enable_notifications ? can(regex("^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$", var.notification_email)) : (var.notification_email == "none" || can(regex("^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$", var.notification_email)))
+    error_message = "Supply a valid email when enabled; enter none or a valid email when disabled."
   }
 }
 

@@ -2,15 +2,9 @@
 
 Terraform creates one deployment-specific SNS topic, an email subscription and a Jenkins IAM inline policy restricted to publishing to that topic. Jenkins uses the EC2 role through Boto3; no SMTP password, AWS CLI or long-lived application key is needed.
 
-For a fresh deployment, opt in using local PowerShell process environment variables:
+For a fresh deployment, run `terraform plan` or `terraform apply` normally. Terraform prompts for both required inputs: enter true and your recipient email to enable notifications, or false and none to disable them. Terraform prompts independently, so the email prompt also appears when disabled. Automated callers can supply the same inputs through local TF_VAR environment variables.
 
-```powershell
-$env:TF_VAR_enable_notifications = 'true'
-$env:TF_VAR_notification_email = Read-Host 'Notification email'
-terraform apply
-```
-
-Keep these same noncredential inputs for subsequent plans, including preparation and final destruction. Remove them from the process environment when the operation is finished. The email is marked sensitive in Terraform but is stored in state and may be in saved plans and SNS configuration; protect those files and never commit them. Do not change notification configuration during destruction. Default deployment has notifications disabled.
+Keep these same noncredential inputs for subsequent plans, including preparation and final destruction. Saved plans retain non-ephemeral inputs. The email is marked sensitive in Terraform but is stored in state and may be in saved plans and SNS configuration; protect those files and never commit them. Do not change notification configuration during destruction.
 
 Open the Amazon SNS subscription confirmation email and confirm it. Until then SNS may accept publications without sending email. The initial build may finish before confirmation; trigger another reviewed build after confirmation. Deleting and recreating the stack requires a new confirmation.
 

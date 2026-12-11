@@ -91,3 +91,7 @@ Clearing local variables does not revoke AWS keys. Revoke or rotate disposable c
 ## Terraform provider dependency locks
 
 Commit the lock files for all three independent Terraform roots. CI initializes them in read-only mode. The automated root selects AWS 6.75.0 and Random 3.9.1; bootstrap and legacy dev retain AWS 6.74.0 to avoid unnecessary upgrades. All locks include Terraform-generated Linux AMD64 and Windows AMD64 checksums. Run `terraform init -lockfile=readonly` from the intended root before deployment. For an intentional provider upgrade, review constraints, run `terraform init -upgrade` and `terraform providers lock -platform=linux_amd64 -platform=windows_amd64` in that root, review the lock diff and validate through CI. Never commit state, plans, credentials or the .terraform directory. The lock file pins providers, not the Terraform executable or all external dependencies.
+
+## Interactive notification inputs
+
+Root deployment, preparation and destruction plans now require `enable_notifications` and `notification_email`. Enter `true` and a valid email, or `false` and `none`. Keep the original inputs for all plans against the deployment. Terraform handles prompts itself; credentials remain sensitive and ephemeral. Never share terminal transcripts containing credentials. Guarded saved-plan apply retains masked credential prompts.
