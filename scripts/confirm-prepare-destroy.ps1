@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$PlanPath,
     [switch]$DeleteArchive,
-    [switch]$RetryPreparation
+    [switch]$RetryPreparation,
+    [switch]$UseRuntimeCredentials
 )
 
 $ErrorActionPreference = 'Stop'
@@ -197,8 +198,10 @@ if ($env:AWS_ENDPOINT_URL -or $env:AWS_ENDPOINT_URL_STS) {
     throw 'Clear custom AWS endpoint overrides before account verification.'
 }
 try {
-    $env:TF_VAR_aws_access_key = [System.Net.NetworkCredential]::new('', (Read-Host 'AWS access key ID' -AsSecureString)).Password
-    $env:TF_VAR_aws_secret_key = [System.Net.NetworkCredential]::new('', (Read-Host 'AWS secret access key' -AsSecureString)).Password
+    if (-not $UseRuntimeCredentials) {
+        $env:TF_VAR_aws_access_key = [System.Net.NetworkCredential]::new('', (Read-Host 'AWS access key ID' -AsSecureString)).Password
+        $env:TF_VAR_aws_secret_key = [System.Net.NetworkCredential]::new('', (Read-Host 'AWS secret access key' -AsSecureString)).Password
+    }
     if ([string]::IsNullOrWhiteSpace($env:TF_VAR_aws_access_key) -or [string]::IsNullOrWhiteSpace($env:TF_VAR_aws_secret_key)) {
         throw 'Both runtime credentials are required.'
     }

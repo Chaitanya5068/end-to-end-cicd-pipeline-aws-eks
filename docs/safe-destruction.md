@@ -2,6 +2,17 @@
 
 This procedure applies only to the automated root stack. It does not destroy the legacy environment, remote state bootstrap bucket, backups or resources outside the deployment. A live deployment was destroyed successfully after operator recovery; unattended recovery with the revised scripts still requires live verification.
 
+## Simplified Windows PowerShell interface (opt-in)
+
+From the original deployed checkout, after reviewing this change and preserving the original state and noncredential deployment inputs, dot-source the session wrapper once:
+
+```powershell
+. .\scripts\terraform-interface.ps1
+terraform destroy
+```
+
+The wrapper is scoped to this PowerShell session and repository root. It prompts once for masked credentials and the region, verifies the original account and region, creates both saved plans, and invokes the existing guards. It retains explicit archive deletion, disruptive preparation approval, manual live SSM verification and final plan approval. It refuses extra destroy arguments and deletes temporary plan files on exit. It does not automatically recover failed preparation or partial destruction; follow the manual recovery sections below. Raw terraform.exe is not guarded. Do not install the wrapper by pulling unrelated changes into a live checkout. Review the diff and retain the original deployment configuration. Live Windows and AWS integration testing of this interface is still required.
+
 ## Stage 1: Prepare while EKS, Jenkins, controller, network and IAM remain available
 
 Use these instructions only for authorized cleanup after live deployment. See [deployment](deployment.md) for runtime credential setup.
