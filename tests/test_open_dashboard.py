@@ -31,18 +31,46 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(args[1], dashboard.SESSION_ENV)
         self.assertEqual(json.loads(env[dashboard.SESSION_ENV]), response)
 
-    def test_cleanup_attempts_all_resources(self):
+    def cleanup_fixture(self):
         ssm = Mock()
-        ssm.terminate_session.side_effect = RuntimeError()
+        ssm.get_paginator.return_value.paginate.return_value = [{"Sessions": []}]
+        ssm.get_command_invocation.return_value = {"Status": "Cancelled"}
         tunnels = dashboard.Tunnels(ssm)
         tunnels.sessions = ["session"]
         tunnels.commands = [("command", "target")]
         process = Mock()
         process.poll.return_value = None
         tunnels.processes = [process]
-        self.assertEqual(tunnels.close(), 1)
+        return ssm, tunnels, process
+
+    def test_already_closed_session_is_not_a_warning(self):
+        ssm, tunnels, process = self.cleanup_fixture()
+        ssm.terminate_session.side_effect = RuntimeError()
+        self.assertEqual(tunnels.close(), 0)
         process.terminate.assert_called_once()
         ssm.cancel_command.assert_called_once_with(CommandId="command", InstanceIds=["target"])
+        ssm.get_command_invocation.assert_called_once_with(CommandId="command", InstanceId="target")
+
+    def test_active_owned_session_and_command_remain_warnings(self):
+        ssm, tunnels, _ = self.cleanup_fixture()
+        ssm.get_paginator.return_value.paginate.return_value = [
+            {"Sessions": [{"SessionId": "session"}, {"SessionId": "unrelated"}]}]
+        ssm.get_command_invocation.return_value = {"Status": "InProgress"}
+        with patch.object(dashboard.time, "sleep"):
+            self.assertEqual(tunnels.close(), 2)
+        ssm.terminate_session.assert_called_once_with(SessionId="session")
+
+    def test_cleanup_status_query_failure_not_suppressed(self):
+        ssm, tunnels, _ = self.cleanup_fixture()
+        ssm.get_paginator.side_effect = RuntimeError()
+        with patch.object(dashboard.time, "sleep"):
+            self.assertEqual(tunnels.close(), 1)
+
+    def test_already_terminal_command_is_not_a_warning(self):
+        ssm, tunnels, _ = self.cleanup_fixture()
+        ssm.cancel_command.side_effect = RuntimeError()
+        ssm.get_command_invocation.return_value = {"Status": "Success"}
+        self.assertEqual(tunnels.close(), 0)
 
     def test_invalid_state_url_rejected_before_aws(self):
         ssm = Mock()

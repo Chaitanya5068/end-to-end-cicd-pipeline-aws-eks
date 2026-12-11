@@ -125,13 +125,30 @@ class Tunnels:
         self.sessions = []
         self.processes = []
 
+    @staticmethod
+    def error_label(exc):
+        # Never print API response bodies, session tokens or command output.
+        return exc.response["Error"]["Code"] if isinstance(exc, ClientError) else type(exc).__name__
+
+    def active_owned_sessions(self):
+        owned = set(self.sessions)
+        active = set()
+        for page in self.ssm.get_paginator("describe_sessions").paginate(State="Active"):
+            active.update(item["SessionId"] for item in page["Sessions"]
+                          if item["SessionId"] in owned)
+        return active
+
     def close(self):
         warnings = 0
+        session_errors = {}
+        command_errors = {}
+        # Ctrl+C can close the plugin session before TerminateSession runs.
+        # Record errors, then confirm actual state rather than assuming failure.
         for session_id in reversed(self.sessions):
             try:
                 self.ssm.terminate_session(SessionId=session_id)
-            except Exception:
-                warnings += 1
+            except Exception as exc:
+                session_errors[session_id] = self.error_label(exc)
         for process in reversed(self.processes):
             try:
                 if process.poll() is None:
@@ -141,16 +158,56 @@ class Tunnels:
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait(timeout=5)
-            except Exception:
+            except Exception as exc:
                 warnings += 1
+                print("Local plugin cleanup unconfirmed: " + self.error_label(exc), file=sys.stderr)
         for command_id, target in reversed(self.commands):
             try:
                 self.ssm.cancel_command(CommandId=command_id, InstanceIds=[target])
-            except Exception:
-                warnings += 1
+            except Exception as exc:
+                command_errors[command_id] = self.error_label(exc)
+
+        # Verify only sessions/commands created by this launcher. Never cancel
+        # unrelated SSM activity. Retry status queries to allow async cleanup.
+        pending_sessions = set(self.sessions)
+        pending_commands = dict(self.commands)
+        command_terminal = {"Success", "Cancelled", "Failed", "TimedOut"}
+        for attempt in range(5):
+            if pending_sessions:
+                try:
+                    pending_sessions = self.active_owned_sessions()
+                except Exception as exc:
+                    for sid in pending_sessions:
+                        session_errors[sid] = self.error_label(exc)
+            for command_id, target in list(pending_commands.items()):
+                try:
+                    state = self.ssm.get_command_invocation(
+                        CommandId=command_id, InstanceId=target)["Status"]
+                    if state in command_terminal:
+                        del pending_commands[command_id]
+                    else:
+                        command_errors[command_id] = state
+                except Exception as exc:
+                    command_errors[command_id] = self.error_label(exc)
+            if not pending_sessions and not pending_commands:
+                break
+            if attempt != 4:
+                time.sleep(2)
+
+        for sid in sorted(pending_sessions):
+            warnings += 1
+            print("SSM session cleanup unconfirmed: " + session_errors.get(sid, "still active"),
+                  file=sys.stderr)
+        for command_id in sorted(pending_commands):
+            warnings += 1
+            print("Remote port-forward cleanup unconfirmed: " + command_errors.get(command_id, "unknown"),
+                  file=sys.stderr)
         if warnings:
             print(f"Cleanup warnings: {warnings}; inspect SSM active sessions/commands. Remote forwards have a bounded lifetime.",
                   file=sys.stderr)
+        elif self.sessions or self.commands:
+            print(f"Cleanup verified: {len(self.sessions)} sessions inactive, "
+                  f"{len(self.commands)} remote commands terminal.")
         return warnings
 
     def open(self, name, plugin, region, cluster, targets, seconds):
