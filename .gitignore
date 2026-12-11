@@ -74,3 +74,10 @@ Desktop.ini
 .docker/
 
 /terraform/environments/dev/backend.tf.json
+
+# Python test artifacts
+__pycache__/
+*.py[cod]
+
+# Sensitive recovery downloads
+*.tar.gz

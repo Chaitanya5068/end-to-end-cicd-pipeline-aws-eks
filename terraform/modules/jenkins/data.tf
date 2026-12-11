@@ -1,4 +1,5 @@
 data "aws_ami" "ubuntu" {
+  count       = !var.use_pinned_ami ? 1 : 0
   most_recent = true
 
   owners = ["099720109477"]

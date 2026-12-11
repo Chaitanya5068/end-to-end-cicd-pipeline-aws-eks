@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Refuse implicit fallback to a different cluster.
+: "${AWS_REGION:?Set the verified deployment region}"
+: "${EKS_CLUSTER:?Set the verified deployment cluster}"
+bash "$SCRIPT_DIR/verify-eks-context.sh"
+
 NAMESPACE="${NAMESPACE:-devops}"
 APP_NAME="${APP_NAME:-devops-java-app}"
 
@@ -24,7 +30,11 @@ if (( WORKERS < 1 || WORKERS > 30 )); then
     exit 1
 fi
 
-LOAD_POD="devops-load-$(date +%s)-$$"
+[[ "$NAMESPACE" == "devops" && "$APP_NAME" == "devops-java-app" ]] || {
+    echo "ERROR: Only the project application may be load tested."
+    exit 1
+}
+LOAD_POD="devops-load-$(date +%s)-$"
 
 cleanup() {
     echo "===== Removing Load Generator ====="
@@ -59,7 +69,7 @@ kubectl run "$LOAD_POD" \
                 while true; do
                     wget -q -T 5 -O /dev/null \
                         http://$APP_NAME.$NAMESPACE.svc.cluster.local/api/info
-                    sleep 0.1
+                    sleep 0.05
                 done
             ) &
         done

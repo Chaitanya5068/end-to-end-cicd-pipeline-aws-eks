@@ -20,7 +20,7 @@ output "security_group_id" {
 
 output "ami_id" {
   description = "Ubuntu AMI ID"
-  value       = data.aws_ami.ubuntu.id
+  value       = aws_instance.jenkins.ami
 }
 
 output "user_data_size_bytes" {
@@ -31,4 +31,8 @@ output "user_data_size_bytes" {
 output "instance_type" {
   description = "Jenkins instance type"
   value       = aws_instance.jenkins.instance_type
+}
+
+output "root_volume_id" {
+  value = aws_instance.jenkins.root_block_device[0].volume_id
 }

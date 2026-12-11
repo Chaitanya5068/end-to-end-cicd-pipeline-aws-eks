@@ -1,0 +1,31 @@
+cloudProvider: aws
+fullnameOverride: devops-cluster-autoscaler
+replicaCount: 1
+image:
+  tag: v1.36.2
+rbac:
+  serviceAccount:
+    name: devops-cluster-autoscaler
+extraEnv:
+  AWS_STS_REGIONAL_ENDPOINTS: regional
+  AWS_EC2_METADATA_DISABLED: "true"
+extraArgs:
+  scale-down-enabled: true
+  scale-down-delay-after-add: 10m
+  scale-down-unneeded-time: 10m
+  skip-nodes-with-local-storage: true
+  skip-nodes-with-system-pods: true
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+service:
+  type: ClusterIP
+serviceMonitor:
+  enabled: true
+  namespace: monitoring
+  selector:
+    release: monitoring

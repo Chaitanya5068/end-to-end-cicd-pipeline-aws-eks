@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "=========================================="
 echo " End-to-End CI/CD Pipeline on AWS EKS"
-echo " Region: us-east-1"
+echo " Region: $(python3 -c 'import json; print(json.load(open("/etc/devops/deployment.json"))["aws_region"])')"
 echo " Automated DevOps Environment Setup"
 echo "=========================================="
 
@@ -13,7 +13,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 sudo apt-get update
 sudo apt-get install -y \
-    curl wget unzip ca-certificates gnupg python3
+    curl wget unzip ca-certificates gnupg python3 python3-boto3
 
 SCRIPTS=(
     "java.sh"
@@ -21,12 +21,13 @@ SCRIPTS=(
     "git.sh"
     "docker.sh"
     "jenkins.sh"
-    "awscli.sh"
+    "install-ec2-logging.sh"
     "kubectl.sh"
     "helm.sh"
     "kustomize.sh"
     "sonarqube.sh"
     "trivy.sh"
+    "configure-jenkins.sh"
     "verify.sh"
 )
 
@@ -35,7 +36,13 @@ for script in "${SCRIPTS[@]}"; do
     echo ""
     echo "===== Executing $script ====="
 
-    bash "$SCRIPT_DIR/$script"
+    if bash "$SCRIPT_DIR/$script"; then
+        :
+    else
+        status=$?
+        echo "Installation step failed: $script (exit $status)" >&2
+        exit "$status"
+    fi
 
     echo "===== Completed $script ====="
 

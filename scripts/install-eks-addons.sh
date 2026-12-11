@@ -18,7 +18,7 @@ ADDONS_DIR="$PROJECT_DIR/kubernetes/addons"
 
 echo "===== Checking Required Tools ====="
 
-for tool in aws kubectl helm; do
+for tool in python3 kubectl helm; do
     command -v "$tool" >/dev/null || {
         echo "ERROR: Missing required tool: $tool"
         exit 1
@@ -27,35 +27,19 @@ done
 
 echo "===== Verifying AWS Identity ====="
 
-aws sts get-caller-identity
+python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" identity Arn
 
 
 
 echo "===== Validating EKS Cluster Configuration ====="
 
-CLUSTER_STATUS=$(aws eks describe-cluster \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --query 'cluster.status' \
-    --output text | tr -d '\r')
+CLUSTER_STATUS=$(python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-field "$EKS_CLUSTER" status)
 
-CLUSTER_VPC=$(aws eks describe-cluster \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --query 'cluster.resourcesVpcConfig.vpcId' \
-    --output text | tr -d '\r')
+CLUSTER_VPC=$(python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-field "$EKS_CLUSTER" resourcesVpcConfig.vpcId)
 
-PRIVATE_ACCESS=$(aws eks describe-cluster \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --query 'cluster.resourcesVpcConfig.endpointPrivateAccess' \
-    --output text | tr -d '\r')
+PRIVATE_ACCESS=$(python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-field "$EKS_CLUSTER" resourcesVpcConfig.endpointPrivateAccess)
 
-PUBLIC_ACCESS=$(aws eks describe-cluster \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --query 'cluster.resourcesVpcConfig.endpointPublicAccess' \
-    --output text | tr -d '\r')
+PUBLIC_ACCESS=$(python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-field "$EKS_CLUSTER" resourcesVpcConfig.endpointPublicAccess)
 
 [[ "$CLUSTER_STATUS" == "ACTIVE" ]] || {
     echo "ERROR: EKS cluster is not ACTIVE."
@@ -81,11 +65,7 @@ echo "[PASS] EKS cluster is ACTIVE."
 echo "[PASS] EKS VPC ID verified."
 echo "[PASS] Private-only endpoint verified."
 
-EXPECTED_ENDPOINT=$(aws eks describe-cluster \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --query 'cluster.endpoint' \
-    --output text | tr -d '\r')
+EXPECTED_ENDPOINT=$(python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-field "$EKS_CLUSTER" endpoint)
 
 ACTUAL_ENDPOINT=$(kubectl config view \
     --minify \
@@ -95,11 +75,7 @@ echo "===== Validating Secure EKS Connectivity ====="
 
 EXPECTED_HOST="${EXPECTED_ENDPOINT#https://}"
 
-EXPECTED_CA=$(aws eks describe-cluster \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --query 'cluster.certificateAuthority.data' \
-    --output text | tr -d '\r')
+EXPECTED_CA=$(python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-field "$EKS_CLUSTER" certificateAuthority.data)
 
 ACTUAL_CA=$(kubectl config view \
     --raw \

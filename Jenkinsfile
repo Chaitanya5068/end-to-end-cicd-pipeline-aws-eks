@@ -22,6 +22,7 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Checkout' }
                 deleteDir()
                 checkout scm
 
@@ -60,24 +61,25 @@ pipeline {
 
         stage('Environment Verification') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Environment Verification' }
                 sh '''
                     set -eu
 
                     java -version
                     mvn -version
                     docker version
-                    aws --version
+                    python3 -c 'import boto3; print(boto3.__version__)'
                     kubectl version --client
                     kustomize version
                     trivy --version
                     python3 --version
 
-                    aws sts get-caller-identity
+                    python3 scripts/aws-sdk.py identity Arn
                 '''
 
                 script {
                     env.AWS_ACCOUNT_ID = sh(
-                        script: 'aws sts get-caller-identity --query Account --output text',
+                        script: 'python3 scripts/aws-sdk.py identity Account',
                         returnStdout: true
                     ).trim()
 
@@ -90,6 +92,7 @@ pipeline {
 
         stage('Maven Build and Test') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Maven Build and Test' }
                 dir('application') {
                     sh 'mvn -B -ntp clean verify'
                 }
@@ -101,17 +104,13 @@ pipeline {
                         testResults: 'application/target/surefire-reports/*.xml',
                         allowEmptyResults: true
                     )
-
-                    archiveArtifacts(
-                        artifacts: 'application/target/site/jacoco/**',
-                        allowEmptyArchive: true
-                    )
                 }
             }
         }
 
         stage('SonarQube Analysis') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'SonarQube Analysis' }
                 dir('application') {
                     withSonarQubeEnv('SonarQube') {
                         sh '''
@@ -119,8 +118,7 @@ pipeline {
                                 org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar \
                                 -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
                                 -Dsonar.projectName="DevOps Java Application" \
-                                -Dsonar.projectVersion="$APP_VERSION" \
-                                -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                                -Dsonar.projectVersion="$APP_VERSION"
                         '''
                     }
                 }
@@ -129,6 +127,7 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Quality Gate' }
                 timeout(time: 10, unit: 'MINUTES') {
                     script {
                         def qualityGate = waitForQualityGate(
@@ -146,6 +145,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Docker Build' }
                 sh '''
                     set -eu
 
@@ -153,6 +153,7 @@ pipeline {
 
                     docker build \
                         --pull \
+                        --no-cache \
                         --label "org.opencontainers.image.revision=$GIT_SHA" \
                         --label "org.opencontainers.image.version=$APP_VERSION" \
                         --tag "$IMAGE_URI" \
@@ -163,6 +164,7 @@ pipeline {
 
         stage('Trivy Security Scan') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Trivy Security Scan' }
                 sh '''
                     trivy image \
                         --parallel 1 \
@@ -187,36 +189,31 @@ pipeline {
 
         stage('Push Image to Amazon ECR') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Push Image to Amazon ECR' }
                 sh '''#!/bin/bash
                     set -euo pipefail
 
-                    aws ecr get-login-password \
-                        --region "$AWS_REGION" |
+                    python3 scripts/aws-sdk.py ecr-password "$ECR_REGISTRY" |
                     docker login \
                         --username AWS \
                         --password-stdin "$ECR_REGISTRY"
 
                     docker push "$IMAGE_URI"
 
-                    aws ecr describe-images \
-                        --repository-name "$ECR_REPOSITORY" \
-                        --image-ids imageTag="$IMAGE_TAG" \
-                        --region "$AWS_REGION"
+                    python3 scripts/aws-sdk.py ecr-image "$ECR_REPOSITORY" "$IMAGE_TAG"
                 '''
             }
         }
 
         stage('Prepare EKS Deployment') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Prepare EKS Deployment' }
                 sh '''
                     set -eu
 
                     mkdir -p "$(dirname "$KUBECONFIG")"
 
-                    aws eks update-kubeconfig \
-                        --region "$AWS_REGION" \
-                        --name "$EKS_CLUSTER" \
-                        --kubeconfig "$KUBECONFIG"
+                    python3 scripts/aws-sdk.py --region "$AWS_REGION" eks-config "$EKS_CLUSTER" "$KUBECONFIG"
 
                     kubectl auth can-i create deployments -n "$NAMESPACE"
                     kubectl auth can-i patch deployments -n "$NAMESPACE"
@@ -269,6 +266,7 @@ pipeline {
 
         stage('Deploy and Smoke Test') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Deploy and Smoke Test' }
                 script {
                     try {
                         sh '''
@@ -326,6 +324,7 @@ pipeline {
 
         stage('Deployment Summary') {
             steps {
+                script { env.LAST_PIPELINE_STAGE = 'Deployment Summary' }
                 sh '''
                     kubectl get deployments,services,ingress,hpa \
                         -n "$NAMESPACE"
@@ -336,8 +335,18 @@ pipeline {
                         -o wide
                 '''
 
+                script {
+                    env.APPLICATION_URL = sh(
+                        script: '''kubectl --request-timeout=10s get ingress devops-java-app-ingress -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true''',
+                        returnStdout: true
+                    ).trim()
+                }
                 echo "Deployed image: ${env.IMAGE_URI}"
                 echo "Application version: ${env.APP_VERSION}"
+                // Archive only after deployment and smoke verification succeeded.
+                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                    sh 'timeout 300 python3 scripts/backup-release.py'
+                }
             }
         }
     }
@@ -352,6 +361,13 @@ pipeline {
         }
 
         always {
+            script {
+                if (fileExists('scripts/archive-build-reports.sh')) {
+                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                        sh 'bash scripts/archive-build-reports.sh'
+                    }
+                }
+            }
             sh '''
                 if [ -n "${ECR_REGISTRY:-}" ]; then
                     docker logout "$ECR_REGISTRY" || true
@@ -365,6 +381,26 @@ pipeline {
             '''
 
             echo 'Pipeline cleanup completed.'
+        }
+
+        cleanup {
+            script {
+                // Notify after report archival and other post actions determine final status.
+                // Do not change the build result if email delivery fails.
+                if (fileExists('scripts/notify.py')) {
+                    withEnv(["PIPELINE_RESULT=${currentBuild.currentResult}"]) {
+                        int notificationStatus = sh(
+                            script: 'timeout 45 python3 scripts/notify.py',
+                            returnStatus: true
+                        )
+                        if (notificationStatus != 0) {
+                            echo 'WARNING: Pipeline email notification could not be published.'
+                        }
+                    }
+                } else {
+                    echo 'Notification helper unavailable (checkout may have failed).'
+                }
+            }
         }
     }
 }

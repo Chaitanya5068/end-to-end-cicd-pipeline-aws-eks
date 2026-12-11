@@ -19,6 +19,12 @@ WORK_DIR="$(mktemp -d)"
 PIDS=()
 
 cleanup() {
+    local status=$?
+    if (( status != 0 )); then
+        echo "Monitoring verification failed (exit $status)" >&2
+        kubectl --request-timeout=15s -n "$MONITORING_NAMESPACE" get pods,deployments,statefulsets,daemonsets -o wide >&2 || true
+        kubectl --request-timeout=15s -n "$MONITORING_NAMESPACE" get events --sort-by=.lastTimestamp >&2 || true
+    fi
     for pid in "${PIDS[@]}"; do
         kill "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
@@ -155,26 +161,39 @@ start_forward() {
     done
 
     cat "$WORK_DIR/$service.log"
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    return 1
+}
+
+retry_forward() {
+    local attempt
+    for attempt in 1 2 3; do
+        if start_forward "$@"; then
+            return 0
+        fi
+        echo "Port-forward attempt $attempt failed for $1" >&2
+        if [[ "$attempt" != 3 ]]; then sleep 5; fi
+    done
     return 1
 }
 
 echo "===== MONITORING SERVICE HEALTH ====="
 
-start_forward "$PROM_SERVICE" "$PROM_PORT" 9090 "/-/ready"
+retry_forward "$PROM_SERVICE" "$PROM_PORT" 9090 "/-/ready"
 
-start_forward "$GRAFANA_SERVICE" "$GRAFANA_PORT" 80 "/api/health"
+retry_forward "$GRAFANA_SERVICE" "$GRAFANA_PORT" 80 "/api/health"
 
-start_forward "$ALERT_SERVICE" "$ALERT_PORT" 9093 "/-/ready"
+retry_forward "$ALERT_SERVICE" "$ALERT_PORT" 9093 "/-/ready"
 
+if [[ "${1:-}" != "--infrastructure-only" ]]; then
 echo "===== PROMETHEUS APPLICATION TARGETS ====="
 
 for attempt in $(seq 1 30); do
 
-    curl -fsS --max-time 10 \
+    if curl -fsS --max-time 10 \
         "http://127.0.0.1:$PROM_PORT/api/v1/targets" \
-        > "$WORK_DIR/targets.json"
-
-    if python3 - "$WORK_DIR/targets.json" <<'PY'
+        > "$WORK_DIR/targets.json" && python3 - "$WORK_DIR/targets.json" <<'PY'
 import json
 import sys
 
@@ -218,13 +237,17 @@ PY
     sleep 10
 done
 
+else
+    echo "Application scrape verification deferred until first deployment."
+fi
+
 echo "===== VERIFY PROMETHEUS ALERT RULES ====="
 
-curl -fsS --max-time 10 \
+for attempt in $(seq 1 30); do
+    if curl -fsS --max-time 10 \
     "http://127.0.0.1:$PROM_PORT/api/v1/rules" \
-    > "$WORK_DIR/rules.json"
-
-python3 - "$WORK_DIR/rules.json" <<'PY'
+    > "$WORK_DIR/rules.json" &&
+    python3 - "$WORK_DIR/rules.json" <<'PY'
 import json
 import sys
 
@@ -271,6 +294,12 @@ for name in sorted(expected):
 
 print("Verified custom alert rules:", len(expected))
 PY
+    then
+        break
+    fi
+    [[ "$attempt" != 30 ]] || { echo "Alert rules did not become healthy"; exit 1; }
+    sleep 10
+done
 
 echo "===== GRAFANA HEALTH ====="
 
@@ -291,4 +320,7 @@ print("[PASS] Grafana database")
 print("Grafana version:", data.get("version"))
 PY
 
+kubectl -n "$MONITORING_NAMESPACE" get daemonset monitoring-prometheus-node-exporter -o name
+kubectl -n "$MONITORING_NAMESPACE" rollout status daemonset/monitoring-prometheus-node-exporter --timeout=300s
+kubectl -n "$MONITORING_NAMESPACE" rollout status deployment/monitoring-kube-state-metrics --timeout=300s
 echo "===== MONITORING VERIFICATION COMPLETE ====="

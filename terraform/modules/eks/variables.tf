@@ -100,3 +100,9 @@ variable "application_namespace" {
   type        = string
   default     = "devops"
 }
+
+variable "pinned_addon_versions" {
+  description = "Explicit installed add-on versions during guarded destruction preparation"
+  type        = map(string)
+  default     = {}
+}

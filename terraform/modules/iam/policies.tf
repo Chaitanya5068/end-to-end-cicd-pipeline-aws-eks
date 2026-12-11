@@ -80,6 +80,6 @@ resource "aws_iam_policy" "jenkins" {
   policy      = data.aws_iam_policy_document.jenkins.json
 
   tags = {
-    Name = "${var.name_prefix}-jenkins-policy"
+    Name = "iam-policy-jenkins"
   }
 }

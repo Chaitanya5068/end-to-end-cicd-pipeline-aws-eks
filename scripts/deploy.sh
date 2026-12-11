@@ -20,10 +20,7 @@ mkdir -p "$(dirname "$KUBECONFIG")"
 
 echo "===== Configuring EKS Access ====="
 
-aws eks update-kubeconfig \
-    --region "$AWS_REGION" \
-    --name "$EKS_CLUSTER" \
-    --kubeconfig "$KUBECONFIG"
+python3 "$PROJECT_DIR/scripts/aws-sdk.py" --region "$AWS_REGION" eks-config "$EKS_CLUSTER" "$KUBECONFIG"
 
 echo "===== Checking Deployment Permissions ====="
 
@@ -35,6 +32,14 @@ echo "===== Preparing Kubernetes Manifests ====="
 cp -R "$PROJECT_DIR/kubernetes/." "$DEPLOY_DIR/"
 
 cd "$DEPLOY_DIR"
+
+LOGS_BUCKET=$(python3 -c 'import json; print(json.load(open("/etc/devops/deployment.json")).get("logs_bucket_name",""))')
+if [[ -n "$LOGS_BUCKET" ]]; then
+    kubectl annotate --local -f ingress.yaml \
+        "alb.ingress.kubernetes.io/load-balancer-attributes=access_logs.s3.enabled=true,access_logs.s3.bucket=$LOGS_BUCKET,access_logs.s3.prefix=infrastructure/alb" \
+        -o yaml > ingress-logging.yaml
+    mv ingress-logging.yaml ingress.yaml
+fi
 
 kustomize edit set image "$APP_NAME=$IMAGE_URI"
 

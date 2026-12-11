@@ -30,7 +30,7 @@ resource "aws_iam_role" "alb_controller" {
   assume_role_policy = data.aws_iam_policy_document.alb_controller_trust.json
 
   tags = {
-    Name = "${var.name_prefix}-alb-controller-role"
+    Name = "iam-role-alb-controller"
     Role = "LoadBalancerController"
   }
 }
@@ -42,7 +42,7 @@ resource "aws_iam_policy" "alb_controller" {
   policy = file("${path.module}/policies/alb-controller-policy.json")
 
   tags = {
-    Name = "${var.name_prefix}-alb-controller-policy"
+    Name = "iam-policy-alb-controller"
   }
 }
 

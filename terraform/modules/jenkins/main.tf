@@ -6,13 +6,15 @@ locals {
     "git.sh",
     "docker.sh",
     "jenkins.sh",
-    "awscli.sh",
     "kubectl.sh",
     "helm.sh",
     "kustomize.sh",
     "sonarqube.sh",
     "trivy.sh",
-    "verify.sh"
+    "verify.sh",
+    "install-ec2-logging.sh",
+    "configure-jenkins.sh",
+    "initial-build.py"
   ]
 
   installation_scripts = {
@@ -30,10 +32,15 @@ locals {
     templatefile("${path.module}/user-data.sh.tftpl", {
       scripts = local.installation_scripts
       deployment_config = base64encode(jsonencode({
-        aws_region            = var.aws_region
-        eks_cluster_name      = var.eks_cluster_name
-        ecr_repository_name   = var.ecr_repository_name
-        application_namespace = var.application_namespace
+        aws_region               = var.aws_region
+        eks_cluster_name         = var.eks_cluster_name
+        ecr_repository_name      = var.ecr_repository_name
+        application_namespace    = var.application_namespace
+        logs_bucket_name         = var.logs_bucket_name
+        ec2_log_group            = var.ec2_log_group
+        repository_branch        = var.repository_branch
+        notification_topic_arn   = var.notification_topic_arn
+        enable_disaster_recovery = var.enable_disaster_recovery
       }))
     }),
     "\r\n",
@@ -49,7 +56,7 @@ locals {
 }
 
 resource "aws_instance" "jenkins" {
-  ami           = data.aws_ami.ubuntu.id
+  ami           = var.use_pinned_ami ? var.ami_id : data.aws_ami.ubuntu[0].id
   instance_type = var.instance_type
 
   subnet_id                   = var.subnet_id
@@ -83,12 +90,16 @@ resource "aws_instance" "jenkins" {
     delete_on_termination = true
 
     tags = {
-      Name = "${var.name_prefix}-jenkins-root-volume"
+      Name = "ebs-jenkins"
     }
   }
 
-  credit_specification {
-    cpu_credits = "standard"
+  dynamic "credit_specification" {
+    for_each = can(regex("^t[0-9]", var.instance_type)) ? [1] : []
+
+    content {
+      cpu_credits = "standard"
+    }
   }
 
   lifecycle {
@@ -108,7 +119,7 @@ resource "aws_instance" "jenkins" {
   }
 
   tags = {
-    Name = "${var.name_prefix}-jenkins-server"
+    Name = "ec2-jenkins"
     Role = "CI-CD"
   }
 }
