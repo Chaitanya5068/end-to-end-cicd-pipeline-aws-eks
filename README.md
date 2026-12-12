@@ -19,7 +19,7 @@
 
 A cloud-native DevOps portfolio platform that provisions AWS infrastructure, builds and secures a Java Spring Boot application, deploys it to Amazon EKS, monitors its health and supports controlled infrastructure cleanup.
 
-**Project status:** Implemented DevSecOps portfolio platform with all nine live acceptance phases reported complete by the project operator, including recovery and guarded teardown. Offline CI and the recorded teardown result are verified. No active public demo endpoint or production-readiness claim. See [testing and validation](#testing-and-validation).
+**Project status:** Implemented DevSecOps portfolio platform with passing automated CI validation and nine completed live acceptance phases reported by the project author. No active public demo endpoint or production-readiness claim. See [testing and validation](#testing-and-validation).
 
 ## Problem statement
 
@@ -74,7 +74,7 @@ Terraform performs preflight checks and provisioning; SSM coordinates bootstrap 
 | Disaster recovery | Scheduled Jenkins EBS backups and versioned release image archives; operator-led recovery |
 | Lifecycle management | Two-stage guarded teardown, explicit approvals and recovery mode |
 
-The project operator reports completion of the live acceptance phases. See [validation](docs/validation.md) for the distinction between operator-confirmed tests and recorded evidence.
+See [testing and validation](#testing-and-validation) for automated test coverage and live acceptance evidence.
 
 ## Repository structure
 
@@ -173,25 +173,32 @@ The public application demo uses HTTP, a single NAT gateway and temporary monito
 
 ## Testing and validation
 
-| Verification | Recorded result |
+[![CI](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/workflows/validate-infrastructure.yml/badge.svg?branch=main)](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/workflows/validate-infrastructure.yml)
+
+The audited [GitHub Actions run #203](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/48946058726) on commit `9193fb1` completed all **24/24 workflow steps**, with **114 Python regression tests and 8 Java tests passing** (122 Python/Java tests, plus PowerShell guard checks).
+
+| Feature | CI validation and code review |
 |---|---|
-| Terraform formatting and validation | Passed in offline CI |
-| Regression tests, shell/PowerShell and automation safeguards | Passed in offline CI |
-| Monitoring and Cluster Autoscaler Helm charts | Passed in offline CI |
-| Tracked credential checks and Java Maven tests | Passed in offline CI |
-| Documentation baseline [6471924](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/commit/6471924b74835b7908fdb242af9195e8bda4ddd5) | [24/24 CI steps successful](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/48870448127) |
-| Live guarded teardown — 11 December 2026 | 132 Terraform-managed objects destroyed; empty workload state |
-| AWS residual-resource checks | Operator reported completion |
-| Live infrastructure, Jenkins CI/CD, security gates and application | Completed (operator-confirmed) |
-| Monitoring, logging, HPA and Cluster Autoscaler | Completed (operator-confirmed) |
-| Notifications, cost audit and application rollback | Completed (operator-confirmed) |
-| Backup and disaster recovery testing | Completed (operator-confirmed) |
-| Evidence and screenshot collection | Completed (operator-confirmed) |
-| Measured AWS expenditure and savings | Not documented |
+| AWS infrastructure and IAM | Terraform format, locked-provider initialization and validation passed |
+| Java application and health endpoints | 8 Maven/JUnit tests passed, including dashboard, health, probes, version and metrics |
+| Jenkins CI/CD, SonarQube, Trivy and deployment | Pipeline stages present; initial-build regression tests and script syntax passed; live quality gate and scanner execution are outside GitHub CI |
+| Monitoring and logging | Monitoring Helm lint/render, CloudWatch dashboard rendering and SDK archive upload tests passed |
+| HPA and Cluster Autoscaler | Manifest, configuration, quota, load-test helper and autoscaler Helm checks passed |
+| Notifications and cost audit | SNS notification logic, topic policies, budget configuration and cost-audit tests passed |
+| Application rollback | Conditional rollback implemented in Jenkinsfile; shell syntax passed; live rollback is outside GitHub CI |
+| Backup and disaster recovery | Recovery configuration, release checksums, state identity, backup inventory and retention safeguards passed |
+| Safe destruction | PowerShell plan guards and mocked preparation/cleanup tests passed |
+| Credential security | Runtime credential and tracked-secret pattern checks passed |
 
-CI does not provision AWS. On 12 December 2026, the project operator confirmed completion of all nine live acceptance phases. Detailed logs, screenshots, test identifiers and billing figures for that confirmation have not been independently reviewed in this update. The 132 count includes Terraform-managed bookkeeping, not 132 separate billable resources. Live retesting of the specific later environment-variable restoration fix is not separately evidenced. No guaranteed zero downtime, zero cost or production-readiness claim is made.
+### Live AWS acceptance
 
-See [validation evidence](docs/validation.md), [cleanup and cost report](docs/cleanup-report.md) and [latest CI runs](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/workflows/validate-infrastructure.yml).
+All nine portfolio acceptance phases are reported complete by the project author: infrastructure deployment, CI/CD and security gates, monitoring and logging, scaling, notifications and cost audit, rollback, disaster recovery, evidence collection and safe destruction.
+
+The recorded live teardown on 11 December 2026 destroyed 132 Terraform-managed objects and left an empty workload state; AWS residual-resource checks were reported complete. Measured AWS expenditure and savings are not documented.
+
+GitHub Actions validates the source and offline test suite; it does not provision AWS or run the complete live Jenkins pipeline. The live completion statement is based on the author's confirmation; the individual runtime logs and screenshots have not been independently reviewed for this documentation update. The specific environment-variable restoration correction has offline validation but no separate live retest record. No production-readiness, zero-cost or guaranteed availability claim is made.
+
+See [feature-level validation evidence](docs/validation.md), [cleanup and cost report](docs/cleanup-report.md) and [latest CI runs](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/workflows/validate-infrastructure.yml).
 
 ## Infrastructure cleanup
 

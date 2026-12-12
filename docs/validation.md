@@ -24,21 +24,47 @@ Commit [6471924](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-e
 
 All seven WebP diagrams were retrieved from that commit and visually inspected; their Markdown references were checked. Browser-page layout was not independently inspected. The supplied overview and CI/CD illustrations are conceptual: actual infrastructure and deployment boundaries are described in [architecture](architecture.md) and [workflows](workflows.md).
 
-## Live acceptance — operator-confirmed completion
+## Current CI coverage audit
 
-On 12 December 2026 the project operator confirmed completion of all nine live testing phases listed below. The confirmation is recorded as operator-reported acceptance; it does not imply independent review of every feature's runtime logs or that each test was run on the latest documentation commit.
+The [Validate infrastructure run #203](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/48946058726) on commit `9193fb15a8500988058a649dabda8e59cd27bdb7` completed successfully with all 24 recorded job steps successful. The actual job logs record 114 Python tests passing, 8 Java tests passing (zero failures, errors or skips), successful PowerShell destruction guard steps, valid Terraform configuration, and successful lint/render of both Helm charts. The pinned archived regression suite was checked out at `d5cfb80c4f2baa01943335f92a8762c3973d96a4`. The Jenkinsfile and Java test source were also inspected to distinguish implemented pipeline stages from executed GitHub tests.
+
+| Feature | CI validation and code review |
+|---|---|
+| AWS infrastructure and IAM | Terraform format, locked-provider initialization and validation passed |
+| Java application and health endpoints | 8 Maven/JUnit tests passed, including dashboard, health, probes, version and metrics |
+| Jenkins CI/CD, SonarQube, Trivy and deployment | Pipeline stages present; initial-build regression tests and script syntax passed; live quality gate and scanner execution are outside GitHub CI |
+| Monitoring and logging | Monitoring Helm lint/render, CloudWatch dashboard rendering and SDK archive upload tests passed |
+| HPA and Cluster Autoscaler | Manifest, configuration, quota, load-test helper and autoscaler Helm checks passed |
+| Notifications and cost audit | SNS notification logic, topic policies, budget configuration and cost-audit tests passed |
+| Application rollback | Conditional rollback implemented in Jenkinsfile; shell syntax passed; live rollback is outside GitHub CI |
+| Backup and disaster recovery | Recovery configuration, release checksums, state identity, backup inventory and retention safeguards passed |
+| Safe destruction | PowerShell plan guards and mocked preparation/cleanup tests passed |
+| Credential security | Runtime credential and tracked-secret pattern checks passed |
+
+### Workflow inventory
+
+| Workflow | Purpose and status |
+|---|---|
+| Validate infrastructure | Active; audited successful run #203 for the pre-update main commit |
+| Generate Terraform dependency locks | Active; manual or workflow-file-change trigger, generates Linux and Windows provider checksums without AWS deployment. Not triggered by the audited documentation commit; its historical execution result was not accessible in this audit. Current locked-provider initialization passed in the validation workflow. |
+
+GitHub CI has no live AWS provisioning or Jenkins execution step. It does not independently prove ALB reachability, live scanner outcomes, actual pod or node scaling, email receipt, real backup restoration, AWS residual inventory, screenshot capture or billed cost. These are separate from automated source validation.
+
+## Live acceptance — author-reported completion
+
+On 12 December 2026 the project operator confirmed completion of all nine live testing phases listed below. The completion statuses in this table are based on the project author's report; it does not imply independent review of every feature's runtime logs or that each test was run on the latest documentation commit.
 
 | Phase | Acceptance scope | Status |
 |---|---|---|
-| 1 | Final infrastructure deployment | Completed — operator-confirmed |
-| 2 | Jenkins, SonarQube, Trivy and application | Completed — operator-confirmed |
-| 3 | Monitoring and centralized logging | Completed — operator-confirmed |
-| 4 | HPA and Cluster Autoscaler testing | Completed — operator-confirmed |
-| 5 | Pipeline notifications and cost audit | Completed — operator-confirmed |
-| 6 | Application rollback | Completed — operator-confirmed |
-| 7 | Backup and disaster recovery testing | Completed — operator-confirmed |
-| 8 | Evidence and screenshot collection | Completed — operator-confirmed |
-| 9 | Guarded infrastructure destruction | Completed — operator-confirmed; prior teardown log recorded |
+| 1 | Final infrastructure deployment | Completed |
+| 2 | Jenkins, SonarQube, Trivy and application | Completed |
+| 3 | Monitoring and centralized logging | Completed |
+| 4 | HPA and Cluster Autoscaler testing | Completed |
+| 5 | Pipeline notifications and cost audit | Completed |
+| 6 | Application rollback | Completed |
+| 7 | Backup and disaster recovery testing | Completed |
+| 8 | Evidence and screenshot collection | Completed |
+| 9 | Guarded infrastructure destruction | Completed; prior teardown log recorded |
 
 ### Evidence boundaries
 
