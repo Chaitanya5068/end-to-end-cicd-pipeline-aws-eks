@@ -34,6 +34,10 @@ The 132 count includes Terraform-managed bookkeeping and objects, not 132 separa
 
 These are individual provider-reported durations, not a measured total runtime or performance benchmark.
 
+## Subsequent operator confirmation
+
+On 12 December 2026, the project operator reported all nine live acceptance phases complete, including infrastructure deployment, delivery and security gates, monitoring and logging, autoscaling, notifications and cost auditing, rollback, backup and disaster recovery, evidence collection and guarded destruction. The recorded 11 December teardown evidence above is preserved unchanged. Additional phase-specific logs and screenshots have not been independently reviewed for this update. See [validation](validation.md).
+
 ## Cost closure
 
 Project EKS, EC2, NAT, ECR, S3 archive, SNS, budgets, scheduled audit Lambda and other managed resources were removed according to the apply log. The operator reported verifying residual resources and Cost Explorer. No actual billed amount, currency total, billing export or final invoice was supplied, so measured spend and savings are **not available**. Billing data can lag; historical usage, retained backups, unrelated resources and the separate state backend can still incur charges. Do not interpret empty workload state as a zero-dollar bill.
@@ -43,6 +47,6 @@ Project EKS, EC2, NAT, ECR, S3 archive, SNS, budgets, scheduled audit Lambda and
 - Required feature variables must be recovered for noninteractive preparation.
 - Preserve deployed add-on versions and dashboard configuration instead of permitting incidental updates during teardown.
 - The guard must reject unexpected managed changes; retain manual SSM and final approval checkpoints.
-- Explicitly remove previously absent environment variables on exit. The correction passed offline CI and local Terraform validation, but a second live teardown has not tested that restoration path.
-- No full live acceptance claim is made for all pipeline stages, autoscaling, notification delivery, rollback or disaster recovery restore.
+- Explicitly remove previously absent environment variables on exit. The correction passed offline CI and local Terraform validation; specific live retesting of that restoration path is not separately evidenced.
+- Full portfolio live acceptance is now reported complete by the operator. Detailed feature-level evidence is distinct from the recorded teardown logs.
 - Do not redeploy solely to reproduce cleanup evidence without a separate authorized test and budget.

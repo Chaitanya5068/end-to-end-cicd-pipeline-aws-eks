@@ -1,6 +1,6 @@
 # DevOps workflow diagrams
 
-These separate diagrams describe the implemented logical design of the AWS EKS portfolio platform, including optional features. They are not evidence of full live acceptance.
+These separate diagrams describe the implemented logical design of the AWS EKS portfolio platform, including optional features. All nine live acceptance phases have been reported complete by the operator. The diagrams are illustrative, not independent runtime evidence. See [validation](validation.md) for recorded results and evidence boundaries.
 
 [Back to project README](../README.md)
 

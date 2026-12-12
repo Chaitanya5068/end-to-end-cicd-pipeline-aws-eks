@@ -12,7 +12,7 @@ For testing, invoke the Lambda manually from the console with {"mode":"hourly"} 
 
 The checked-in ZIP is a deterministic single-file uncompressed Lambda package; CI verifies it contains exactly the current Python source. No additional Terraform provider or local build command is required.
 
-Live AWS budgets and delivery still require acceptance testing.
+The project operator reported completion of the live notifications and cost-audit acceptance phase on 12 December 2026. Individual AWS Budgets threshold delivery receipts and actual billed amounts or savings have not been independently reviewed. See [validation](validation.md) and [cleanup and cost report](cleanup-report.md).
 
 ## Migration from the previous anomaly integration
 

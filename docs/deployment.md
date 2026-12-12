@@ -1,6 +1,6 @@
 # Automated root deployment runbook
 
-**Controlled integration test:** Review CI, account, costs and the actual plan before authorizing apply. A fresh acceptance run is pending; prior live attempts were not a successful end-to-end validation.
+**Controlled integration test:** Review CI, account, costs and the actual plan before authorizing apply. The project operator has reported completion of all nine portfolio acceptance phases; see [validation](validation.md). For future deployments, review the exact revision and collect acceptance evidence appropriate to the changes.
 
 ## Before deployment
 

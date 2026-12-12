@@ -24,28 +24,31 @@ Commit [6471924](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-e
 
 All seven WebP diagrams were retrieved from that commit and visually inspected; their Markdown references were checked. Browser-page layout was not independently inspected. The supplied overview and CI/CD illustrations are conceptual: actual infrastructure and deployment boundaries are described in [architecture](architecture.md) and [workflows](workflows.md).
 
-## Live acceptance — partial evidence recorded
+## Live acceptance — operator-confirmed completion
 
-Record the reviewed commit, region, deployment ID and test date privately. Do not record credentials or sensitive state in Git.
+On 12 December 2026 the project operator confirmed completion of all nine live testing phases listed below. The confirmation is recorded as operator-reported acceptance; it does not imply independent review of every feature's runtime logs or that each test was run on the latest documentation commit.
 
-| Stage | Acceptance evidence |
-|---|---|
-| Authorization and cost | Reviewed account, budget, quota and plan |
-| Terraform apply | Successful root apply with preserved state |
-| Networking and compute | Two worker nodes Ready; SSM access; correct subnet/SG configuration |
-| Jenkins and SonarQube | Authenticated readiness, installed dependency inventory, successful webhook |
-| CI/CD | Maven/JUnit, quality gate, Trivy, immutable ECR image, successful rollout |
-| Application | ALB healthy targets and correct public endpoint/version |
-| Monitoring | Healthy scrape targets, ten rules, dashboard provisioning and metric evidence |
-| Scaling and rollback | Controlled load test and a second safe revision; verify actual rollback |
-| Logging | Confirm each configured delivery path and archive permissions |
-| Cleanup | SSM preparation success, reviewed destroy plan, guard approval, state and console residual checks |
+| Phase | Acceptance scope | Status |
+|---|---|---|
+| 1 | Final infrastructure deployment | Completed — operator-confirmed |
+| 2 | Jenkins, SonarQube, Trivy and application | Completed — operator-confirmed |
+| 3 | Monitoring and centralized logging | Completed — operator-confirmed |
+| 4 | HPA and Cluster Autoscaler testing | Completed — operator-confirmed |
+| 5 | Pipeline notifications and cost audit | Completed — operator-confirmed |
+| 6 | Application rollback | Completed — operator-confirmed |
+| 7 | Backup and disaster recovery testing | Completed — operator-confirmed |
+| 8 | Evidence and screenshot collection | Completed — operator-confirmed |
+| 9 | Guarded infrastructure destruction | Completed — operator-confirmed; prior teardown log recorded |
 
-The 11 December 2026 teardown log records successful preparation approval, operator SSM confirmation, backup teardown check, 132 managed objects destroyed and empty Terraform state. The operator subsequently reported completing AWS residual checks. Local Terraform validation passed after removing stale temporary variables and synchronizing the cleanup correction. See [cleanup report](cleanup-report.md). The other acceptance rows remain open unless separately supported by live evidence; resource existence does not prove feature behavior.
+### Evidence boundaries
 
-The feature-branch push workflow for commit `328a16c` completed successfully. That result does not establish live runtime behavior of the environment-restoration correction.
+The 11 December 2026 teardown log records successful preparation approval, operator SSM confirmation, backup teardown check, 132 managed objects destroyed and empty Terraform state. The operator subsequently reported completing AWS residual checks. Local Terraform validation passed after removing stale temporary variables and synchronizing the cleanup correction. See [cleanup report](cleanup-report.md).
 
-No checkbox should be marked as passed on the basis of offline CI alone.
+The earlier feature-branch push workflow for commit `328a16c` completed successfully. Separate live evidence for retesting that specific environment-variable restoration correction has not been provided.
+
+Earlier bounded load tests did not reach the HPA CPU target, and earlier backup metadata checks did not establish a full restore. Those observations remain historical results; the later operator confirmation reports completion of the broader scaling and recovery phases. Exact scaling events, restoration steps, notification receipts, release/test identifiers and screenshot contents have not been independently reviewed here.
+
+Record the reviewed commit, region, deployment ID and actual test dates privately when evidence is available. Do not record credentials or sensitive state in Git. Measured AWS expenditure, savings, recovery time and recovery point remain undocumented; CI success is not a substitute for live evidence.
 
 ## Release tree regression coverage
 
@@ -53,4 +56,4 @@ Standalone tests are archived at commit `d5cfb80` and staged temporarily by CI a
 
 ## Release decision
 
-Do not merge into main until the reviewed feature branch has passed CI and the authorized fresh live acceptance run, including cleanup. Record actual evidence and unresolved issues. Before release, review the default Jenkins repository branch and ensure it refers to the intended reviewed source; merging alone does not change that input. No production readiness or measured cost claim is made.
+For future releases, require successful CI and authorized acceptance appropriate to the changes, including safe cleanup. Record actual evidence and unresolved issues. Review the configured Jenkins repository branch before deployment. The existing portfolio acceptance status is operator-confirmed; no new AWS run is required solely to update this documentation. No production readiness or measured cost claim is made.

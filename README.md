@@ -19,7 +19,7 @@
 
 A cloud-native DevOps portfolio platform that provisions AWS infrastructure, builds and secures a Java Spring Boot application, deploys it to Amazon EKS, monitors its health and supports controlled infrastructure cleanup.
 
-**Project status:** Implemented portfolio platform; offline CI and live guarded teardown verified. No active public demo endpoint or production-readiness claim. See [testing and validation](#testing-and-validation).
+**Project status:** Implemented DevSecOps portfolio platform with all nine live acceptance phases reported complete by the project operator, including recovery and guarded teardown. Offline CI and the recorded teardown result are verified. No active public demo endpoint or production-readiness claim. See [testing and validation](#testing-and-validation).
 
 ## Problem statement
 
@@ -74,7 +74,7 @@ Terraform performs preflight checks and provisioning; SSM coordinates bootstrap 
 | Disaster recovery | Scheduled Jenkins EBS backups and versioned release image archives; operator-led recovery |
 | Lifecycle management | Two-stage guarded teardown, explicit approvals and recovery mode |
 
-Features describe configured implementation; live acceptance is tracked separately.
+The project operator reports completion of the live acceptance phases. See [validation](docs/validation.md) for the distinction between operator-confirmed tests and recorded evidence.
 
 ## Repository structure
 
@@ -182,9 +182,14 @@ The public application demo uses HTTP, a single NAT gateway and temporary monito
 | Documentation baseline [6471924](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/commit/6471924b74835b7908fdb242af9195e8bda4ddd5) | [24/24 CI steps successful](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/48870448127) |
 | Live guarded teardown — 11 December 2026 | 132 Terraform-managed objects destroyed; empty workload state |
 | AWS residual-resource checks | Operator reported completion |
-| Full live feature acceptance, restoration and measured cost | Not fully verified |
+| Live infrastructure, Jenkins CI/CD, security gates and application | Completed (operator-confirmed) |
+| Monitoring, logging, HPA and Cluster Autoscaler | Completed (operator-confirmed) |
+| Notifications, cost audit and application rollback | Completed (operator-confirmed) |
+| Backup and disaster recovery testing | Completed (operator-confirmed) |
+| Evidence and screenshot collection | Completed (operator-confirmed) |
+| Measured AWS expenditure and savings | Not documented |
 
-CI does not provision AWS. The 132 count includes Terraform-managed bookkeeping, not 132 separate billable resources. The later environment-restoration fix passed offline checks but has not been exercised in a second live teardown. No guaranteed zero downtime, zero cost or production-readiness claim is made.
+CI does not provision AWS. On 12 December 2026, the project operator confirmed completion of all nine live acceptance phases. Detailed logs, screenshots, test identifiers and billing figures for that confirmation have not been independently reviewed in this update. The 132 count includes Terraform-managed bookkeeping, not 132 separate billable resources. Live retesting of the specific later environment-variable restoration fix is not separately evidenced. No guaranteed zero downtime, zero cost or production-readiness claim is made.
 
 See [validation evidence](docs/validation.md), [cleanup and cost report](docs/cleanup-report.md) and [latest CI runs](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/workflows/validate-infrastructure.yml).
 
@@ -220,7 +225,7 @@ Potential improvements, not implemented claims:
 - HTTPS application ingress and stronger production network boundaries.
 - Highly available egress and persistent monitoring storage.
 - Reviewed remote state migration and scoped short-lived AWS authentication.
-- Fresh authorized end-to-end acceptance, including rollback, scaling, email delivery and recovery exercises.
+- Expand reproducible acceptance evidence and record measured recovery objectives and AWS costs for future authorized releases.
 
 ## 👨‍💻 Author and License
 
