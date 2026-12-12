@@ -222,10 +222,24 @@ Potential improvements, not implemented claims:
 - Reviewed remote state migration and scoped short-lived AWS authentication.
 - Fresh authorized end-to-end acceptance, including rollback, scaling, email delivery and recovery exercises.
 
-## Author and license
+## 👨‍💻 Author and License
 
-**Chaitanya Bhosale** — Cloud Computing and DevOps enthusiast
+**Chaitanya Bhosale**
 
-[GitHub profile](https://github.com/Chaitanya5068)
+🔗 GitHub: https://github.com/Chaitanya5068
+
+🔗 LinkedIn: https://www.linkedin.com/in/chaitanya-bhosale
 
 Released under the [MIT License](LICENSE).
+
+---
+
+## ⭐ Support
+
+If you found this project useful, consider giving it a ⭐ on GitHub!
+
+---
+
+## 📌 Note
+
+This project is created for **educational purposes** and demonstrates real-world Terraform practices.
