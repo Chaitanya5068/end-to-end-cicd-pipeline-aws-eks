@@ -89,3 +89,18 @@ This is a demonstration architecture, not a production HA/security certification
 ## Reliability and lifecycle controls
 
 The root retains a selected Ubuntu AMI in Terraform state to reduce unintended image changes; AMI refresh and migration require a reviewed replacement plan. Provider locks pin the root AWS and Random packages and include Linux and Windows checksums. Bootstrap uses bounded package retries, stage-specific failures and host locks. Monitoring must pass before the initial Jenkins build. Read-only Jenkins API retries do not resubmit builds or bypass security gates. Destruction uses separate preparation and destroy-only plan guards; recovery requires the original state and identity. See [safe destruction](safe-destruction.md) for the limitations and authorization requirements.
+
+## Root Terraform configuration
+
+The active root is consolidated into eight files. All declarations remain in the same root module; module paths and resource addresses are unchanged.
+
+| File | Responsibility |
+|---|---|
+| `main.tf` | Core modules, AMI selection and preflight |
+| `platform.tf` | EKS bootstrap, readiness and platform access |
+| `monitoring.tf` | Logging, delivery and CloudWatch dashboard |
+| `automation.tf` | Autoscaling, cost controls, notifications and backup |
+| `cleanup.tf` | Guarded destruction preparation |
+| `providers.tf` | Provider configuration and version constraints |
+| `variables.tf` | Runtime input declarations |
+| `outputs.tf` | Platform outputs |

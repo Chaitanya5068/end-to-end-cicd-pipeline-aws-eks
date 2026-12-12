@@ -21,7 +21,7 @@
 | expected_account_id | Optional independent account restriction (null by default); use for saved-plan deployment |
 | aws_region | Required; enter us-east-1 for the first integration test |
 | enable_infrastructure | Required; enter true only for an authorized integration test |
-| repository_branch | feature/fully-automated-devops-platform |
+| repository_branch | main (override only with the intended reviewed branch) |
 | eks_cluster_version | 1.36 |
 | require_free_tier_eligible | true |
 | jenkins_candidates | m7i-flex.large, t3.large |

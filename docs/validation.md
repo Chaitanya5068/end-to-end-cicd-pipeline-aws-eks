@@ -18,6 +18,12 @@ The reviewed dependency-locking baseline [5eb77c4](https://github.com/Chaitanya5
 
 CI does not authenticate to AWS, verify a real Terraform plan, install Jenkins, run a live quality gate or provision a cluster. The PowerShell tests use mocks, not real AWS destruction. The credential scan is not a complete secret/history audit. Documentation changes require their own successful workflow before release.
 
+## Verified documentation baseline
+
+Commit [6471924](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/commit/6471924b74835b7908fdb242af9195e8bda4ddd5) passed [Validate infrastructure run 48870448127](https://github.com/Chaitanya5068/end-to-end-cicd-pipeline-aws-eks/actions/runs/48870448127) with all 24 recorded job steps successful. This covers the active root Terraform configuration, archived regression suite, shell and PowerShell checks, automation safeguards, bootstrap payloads, both Helm charts, tracked credential checks and Maven application tests. It is offline CI evidence, not a fresh AWS acceptance run.
+
+All seven WebP diagrams were retrieved from that commit and visually inspected; their Markdown references were checked. Browser-page layout was not independently inspected. The supplied overview and CI/CD illustrations are conceptual: actual infrastructure and deployment boundaries are described in [architecture](architecture.md) and [workflows](workflows.md).
+
 ## Live acceptance — partial evidence recorded
 
 Record the reviewed commit, region, deployment ID and test date privately. Do not record credentials or sensitive state in Git.
